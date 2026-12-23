@@ -43,9 +43,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--line);
+  gap: 20px;
+  padding: 14px;
+  margin-top: 24px;
+  background: #22262d;
+  border: 1px solid #414854;
+  border-radius: 12px;
 }
 .leaderboard-pagination .quiet,
 .leaderboard-actions .quiet {
@@ -62,8 +65,8 @@
 .leaderboard-pagination .quiet:disabled {
   opacity: 1;
   color: #a3a8b1;
-  background: #22262d;
-  border-color: #3b424d;
+  background: #2c323b;
+  border-color: #525b68;
 }
 .leaderboard-pagination .quiet:hover:not(:disabled),
 .leaderboard-actions .quiet:hover {
@@ -88,8 +91,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  margin-top: 24px;
+  gap: 16px;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 @media (max-width: 480px) {
   .leaderboard { margin: 24px auto; }

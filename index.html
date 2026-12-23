@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111317">
+  <title>Кинокадр — угадай фильм</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><span class="mark" aria-hidden="true">▰</span> КИНОКАДР</div>
+      <button class="quiet" id="restart" hidden>Начать заново</button>
+    </header>
+    <section id="start" class="intro">
+      <div class="intro-art" aria-hidden="true">
+        <img src="images/matrix.jpg" alt="">
+        <img src="images/interstellar.jpg" alt="">
+        <img src="images/future.webp" alt="">
+      </div>
+      <div class="intro-body">
+        <p class="eyebrow">Киновикторина</p>
+        <h1>Угадай фильм<br>по одному кадру.</h1>
+        <p class="lead">Десять фильмов. Десять секунд на каждый. Чем быстрее ответишь, тем больше очков получишь.</p>
+        <div class="rules">
+          <div><strong>10</strong><span>раундов</span></div>
+          <div><strong>100</strong><span>здоровья</span></div>
+          <div><strong>−20</strong><span>за ошибку</span></div>
+        </div>
+        <button id="play" class="primary">Начать игру</button>
+        <p class="muted small" id="load-status" role="status">Принимаются названия на русском и английском.</p>
+      </div>
+    </section>
+    <section id="game" hidden>
+      <div class="hud">
+        <div class="metric health">
+          <div class="metric-label">Здоровье <span id="health-value">100 / 100</span></div>
+          <div class="track" role="progressbar" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="health-track"><div id="health-fill" class="fill"></div></div>
+        </div>
+        <div class="metric"><div class="metric-label">Раунд</div><div class="metric-value"><span id="round-no">01</span><span class="denominator"> / 10</span></div></div>
+        <div class="metric score"><div class="metric-label">Очки</div><div class="metric-value" id="score">0</div></div>
+      </div>
+      <div class="timer-row"><div class="time-track" role="progressbar" aria-label="Оставшееся время" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10" id="time-track"><div class="time-fill" id="time-fill"></div></div><div id="time" class="time">10.0 с</div></div>
+      <div class="frame"><img id="frame" alt="Кадр из загадочного фильма"><span id="frame-loading" hidden>Загружаем кадр…</span></div>
+      <div class="round-dots" id="dots" aria-label="Прогресс"></div>
+      <form id="answer-form" class="answer">
+        <label for="answer">Как называется этот фильм?</label>
+        <div class="answer-row"><input id="answer" placeholder="Введите название фильма" autocomplete="off" spellcheck="false" maxlength="160" required><button id="submit" class="primary" type="submit">Ответить</button></div>
+        <div class="feedback" aria-live="polite" id="feedback">Нажми Enter, чтобы отправить ответ.</div>
+      </form>
+    </section>
+    <section id="finish" class="finish" hidden>
+      <p class="eyebrow" id="end-label">Результат</p>
+      <h1 id="end-title">Игра завершена</h1>
+      <p class="lead" id="end-description"></p>
+      <div class="final-score"><span>Набранные очки</span><strong id="end-score">0</strong><span>из 50 000</span></div>
+      <div class="end-stats"><div><span>Здоровье</span><strong id="end-health">100 / 100</strong></div><div><span>Верные ответы</span><strong id="end-correct">0 / 10</strong></div></div>
+      <button id="again" class="primary">Играть ещё раз</button>
+    </section>
+    <footer><span>Кинокадр · Прототип</span><span>До 5000 очков за ответ</span></footer>
+  </main>
+</body>
+</html>

@@ -6,6 +6,7 @@ import { createResultStore } from './store.js';
 import { createPostgresStore } from './postgres-store.js';
 import { validateResult } from './results.js';
 import { rankResults } from '../src/rank-results.js';
+import { LEADERBOARD_LIMIT, PAGE_SIZE, paginateResults } from '../src/leaderboard-pages.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -30,7 +31,8 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
   const store = databaseUrl ? createPostgresStore(databaseUrl) : createResultStore(dataFile);
   return createServer(async (req, res) => {
     try {
-      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      const url = new URL(req.url, 'http://localhost');
+      const path = decodeURIComponent(url.pathname);
       if (path.startsWith('/api/')) {
         res.setHeader('Vary', 'Origin');
         const allowedOrigin = process.env.PAGES_ORIGIN || 'https://alwaaa.github.io';
@@ -45,7 +47,19 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
         }
       }
       if (path === '/api/leaderboard' && req.method === 'GET') {
-        return json(res, 200, rankResults(await store.list()).map(({ nickname, score, health }) => ({ nickname, score, health })));
+        if (url.searchParams.has('page')) {
+          const requestedPage = Number(url.searchParams.get('page'));
+          if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) return json(res, 400, { error: 'Некорректная страница.' });
+          const page = Math.min(requestedPage, Math.ceil(LEADERBOARD_LIMIT / PAGE_SIZE));
+          const result = store.listPage
+            ? await store.listPage(page)
+            : paginateResults(rankResults(await store.list()), page);
+          return json(res, 200, {
+            ...result,
+            entries: result.entries.map(({ nickname, score, health }) => ({ nickname, score, health }))
+          });
+        }
+        return json(res, 200, rankResults(await store.list()).slice(0, LEADERBOARD_LIMIT).map(({ nickname, score, health }) => ({ nickname, score, health })));
       }
       if (path === '/api/results' && req.method === 'POST') {
         let result;

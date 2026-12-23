@@ -6,9 +6,17 @@ import { join } from 'node:path';
 import { createPlayer, ANONYMOUS_NAME } from '../src/player.js';
 import { validateResult } from '../server/results.js';
 import { rankResults } from '../src/rank-results.js';
+import { paginateResults } from '../src/leaderboard-pages.js';
 import { createAppServer } from '../server/index.js';
 
 const sample = { nickname: 'Киноман', anonymous: false, score: 12000, health: 80, id: 'a'.repeat(32) };
+
+test('пагинация ограничивает выдачу топом 100', () => {
+  const entries = Array.from({ length: 125 }, (_, index) => index);
+  assert.deepEqual(paginateResults(entries, 5), { entries: entries.slice(80, 100), page: 5, pages: 5 });
+  assert.deepEqual(paginateResults(entries, 9), paginateResults(entries, 5));
+  assert.deepEqual(paginateResults([], 1), { entries: [], page: 1, pages: 1 });
+});
 
 test('ник и анонимность', () => {
   assert.deepEqual(createPlayer('  Кино   фан  ', false), { nickname: 'Кино фан', anonymous: false });
@@ -39,6 +47,9 @@ test('API сохраняет результаты, не дублирует по�
     assert.equal((await fetch(base + '/src/leaderboard.css')).status, 200);
     assert.equal((await fetch(base + '/server/index.js')).status, 404);
     assert.equal((await post(sample)).status, 201);
+    const page = await (await fetch(base + '/api/leaderboard?page=1')).json();
+    assert.deepEqual(page, { entries: [{ nickname: 'Киноман', score: 12000, health: 80 }], page: 1, pages: 1 });
+    assert.equal((await fetch(base + '/api/leaderboard?page=0')).status, 400);
     assert.equal((await post(sample)).status, 201);
     assert.equal((await post({ ...sample, id: 'b'.repeat(32), anonymous: true, score: 14000 })).status, 201);
     assert.equal((await post({ ...sample, score: 999999 })).status, 400);

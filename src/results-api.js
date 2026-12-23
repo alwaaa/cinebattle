@@ -1,4 +1,5 @@
 import { getLocalLeaderboard, saveLocalResult } from './local-results.js';
+import { paginateResults } from './leaderboard-pages.js';
 
 let mode;
 const apiBase = window.location.hostname === 'alwaaa.github.io'
@@ -9,20 +10,26 @@ function request(path, options) {
   return fetch(apiBase + path, { ...options, signal: AbortSignal.timeout(30000) });
 }
 
-async function loadLeaderboard() {
-  if (mode === 'local') return { entries: getLocalLeaderboard(), mode };
-  const response = await request('/api/leaderboard');
+async function loadLeaderboard(page = 1) {
+  if (mode === 'local') return { ...paginateResults(getLocalLeaderboard(), page), mode };
+  const response = await request('/api/leaderboard?page=' + page);
   const contentType = response.headers.get('Content-Type') ?? '';
   if (mode === undefined && (response.status === 404 || response.status === 405 ||
       (response.ok && contentType.includes('text/html')))) {
     mode = 'local';
-    return { entries: getLocalLeaderboard(), mode };
+    return { ...paginateResults(getLocalLeaderboard(), page), mode };
   }
   if (!response.ok) throw new Error('Не удалось загрузить результаты.');
-  const entries = await response.json();
-  if (!Array.isArray(entries)) throw new Error('Не удалось прочитать результаты.');
+  const result = await response.json();
+  if (Array.isArray(result)) {
+    mode = 'server';
+    return { ...paginateResults(result, page), mode };
+  }
+  if (!Array.isArray(result.entries) || !Number.isInteger(result.page) || !Number.isInteger(result.pages)) {
+    throw new Error('Не удалось прочитать результаты.');
+  }
   mode = 'server';
-  return { entries, mode };
+  return { ...result, mode };
 }
 
 export async function saveResult(player, score, health, id) {

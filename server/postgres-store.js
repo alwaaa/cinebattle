@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { rankResults } from '../src/rank-results.js';
+import { LEADERBOARD_LIMIT, PAGE_SIZE } from '../src/leaderboard-pages.js';
 
 export function createPostgresStore(connectionString) {
   const pool = new pg.Pool({ connectionString });
@@ -14,17 +15,42 @@ export function createPostgresStore(connectionString) {
         health integer NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now()
       )
-    `).catch(error => {
+    `).then(() => pool.query(`
+      CREATE INDEX IF NOT EXISTS game_results_ranking_idx
+      ON game_results (score DESC, health DESC, created_at ASC, id ASC)
+    `)).catch(error => {
       initialization = undefined;
       throw error;
     });
     return initialization;
   }
   return {
+    async listPage(page) {
+      await initialize();
+      const { rows } = await pool.query(`
+        WITH top AS (
+          SELECT id, nickname, score, health, created_at FROM game_results
+          ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1
+        ), bounds AS (
+          SELECT count(*)::int AS total FROM top
+        ), selected AS (
+          SELECT * FROM top ORDER BY score DESC, health DESC, created_at ASC, id ASC
+          LIMIT $2::int OFFSET (SELECT (least($3::int, greatest(1, ceil(total::numeric / $2::int)::int)) - 1) * $2::int FROM bounds)
+        )
+        SELECT total, coalesce((SELECT json_agg(json_build_object(
+          'nickname', nickname, 'score', score, 'health', health
+        ) ORDER BY score DESC, health DESC, created_at ASC, id ASC) FROM selected), '[]'::json) AS entries
+        FROM bounds
+      `, [LEADERBOARD_LIMIT, PAGE_SIZE, page]);
+      const { total, entries } = rows[0];
+      const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      return { entries, page: Math.min(page, pages), pages };
+    },
     async list() {
       await initialize();
       const { rows } = await pool.query(
-        'SELECT id, nickname, anonymous, score, health, created_at FROM game_results'
+        'SELECT id, nickname, anonymous, score, health, created_at FROM game_results ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1',
+        [LEADERBOARD_LIMIT]
       );
       return rankResults(rows.map(({ created_at, ...row }) => ({
         ...row, createdAt: created_at.toISOString()

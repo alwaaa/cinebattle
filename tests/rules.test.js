@@ -5,13 +5,13 @@ import { movies } from '../movies.js';
 import { pointsForElapsed, matchesMovie, resolveRound, shuffled } from '../rules.js';
 test('score endpoints and linear decrease', () => {
   assert.equal(pointsForElapsed(0), 5000);
-  assert.equal(pointsForElapsed(999), 5000);
-  assert.equal(pointsForElapsed(1000), 5000);
-  assert.equal(pointsForElapsed(5450), 2501);
-  assert.equal(pointsForElapsed(9900), 1);
-  assert.equal(pointsForElapsed(9999), 1);
-  assert.equal(pointsForElapsed(10000), 0);
-  for(let i=1000;i<10000;i+=10) assert.ok(pointsForElapsed(i) >= pointsForElapsed(i+10));
+  assert.equal(pointsForElapsed(1499), 5000);
+  assert.equal(pointsForElapsed(1500), 5000);
+  assert.equal(pointsForElapsed(8175), 2501);
+  assert.equal(pointsForElapsed(14850), 1);
+  assert.equal(pointsForElapsed(14999), 1);
+  assert.equal(pointsForElapsed(15000), 0);
+  for(let i=1500;i<15000;i+=10) assert.ok(pointsForElapsed(i) >= pointsForElapsed(i+10));
 });
 test('answer normalization',()=>{
   const movie = movies.find(m => m.title === 'Тёмный рыцарь');
@@ -27,7 +27,7 @@ test('five mistakes end health, no negative health',()=>{
   assert.equal(resolveRound(state,false,1000).health,0);
 });
 test('timeout is wrong even with correct answer',()=>{
-  assert.deepEqual(resolveRound({score:10,health:100,correct:0},true,10000),{score:10,health:80,correct:0,earned:0,valid:false});
+  assert.deepEqual(resolveRound({score:10,health:100,correct:0},true,15000),{score:10,health:80,correct:0,earned:0,valid:false});
 });
 test('perfect game yields 50000, 100 health, 10 correct',()=>{
   let state={score:0,health:100,correct:0};

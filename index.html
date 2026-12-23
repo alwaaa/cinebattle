@@ -22,13 +22,14 @@
                     <p class="eyebrow">Киновикторина</p>
                     <h1>Угадай фильм<br />по одному кадру.</h1>
                     <p class="lead">
-                        Десять фильмов. Базовое время — пятнадцать секунд на раунд. Чем быстрее
-                        ответишь, тем больше очков получишь.
+                        Десять фильмов. Базовое время — пятнадцать секунд на
+                        раунд. Чем быстрее ответишь, тем больше очков получишь.
                     </p>
                     <div class="rules">
                         <div><strong>10</strong><span>раундов</span></div>
                         <div>
-                            <strong>15</strong><span>секунд базового времени</span>
+                            <strong>15</strong
+                            ><span>секунд базового времени</span>
                         </div>
                         <div>
                             <strong>5</strong><span>выборов предметов</span>
@@ -173,12 +174,22 @@
                         <div class="metric-value" id="score">0</div>
                     </div>
                 </div>
-                <section id="inventory" class="inventory" aria-labelledby="inventory-title" hidden>
+                <section
+                    id="inventory"
+                    class="inventory"
+                    aria-labelledby="inventory-title"
+                    hidden
+                >
                     <h2 id="inventory-title">Предметы</h2>
                     <div class="inventory-items"></div>
                     <p class="inventory-bonuses"></p>
                 </section>
-                <section id="reward" class="reward" aria-labelledby="reward-title" hidden>
+                <section
+                    id="reward"
+                    class="reward"
+                    aria-labelledby="reward-title"
+                    hidden
+                >
                     <h1 id="reward-title" tabindex="-1">Выбери предмет</h1>
                     <div id="reward-choices" class="reward-choices"></div>
                 </section>
@@ -204,7 +215,11 @@
                             >Загружаем кадр…</span
                         >
                     </div>
-                    <div class="round-dots" id="dots" aria-label="Прогресс"></div>
+                    <div
+                        class="round-dots"
+                        id="dots"
+                        aria-label="Прогресс"
+                    ></div>
                     <form id="answer-form" class="answer">
                         <label for="answer">Как называется этот фильм?</label>
                         <div class="answer-row">
@@ -217,7 +232,12 @@
                                 required
                             /><button id="submit" class="primary" type="submit">
                                 Ответить</button
-                            ><button id="skip" class="quiet" type="button" disabled>
+                            ><button
+                                id="skip"
+                                class="quiet"
+                                type="button"
+                                disabled
+                            >
                                 Пропустить
                             </button>
                         </div>

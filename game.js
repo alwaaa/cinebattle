@@ -1,20 +1,78 @@
 import { movies } from './movies.js';
 import { RULES, matchesMovie, resolveRound, shuffled } from './rules.js';
 
+let audio;
+
+function enableAudio() {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  } catch {
+    // Audio is optional when unavailable or blocked by the browser.
+  }
+}
+
+function playFeedback(correct) {
+  if (audio?.state !== 'running') return;
+  const notes = correct ? [523.25, 659.25, 783.99] : [392, 311.13];
+  const duration = correct ? 0.14 : 0.19;
+  const now = audio.currentTime;
+  notes.forEach((frequency, index) => {
+    const start = now + index * 0.085;
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    tone.type = correct ? 'sine' : 'triangle';
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+    tone.connect(gain);
+    gain.connect(audio.destination);
+    tone.start(start);
+    tone.stop(start + duration);
+  });
+}
+
 const $ = id => document.getElementById(id);
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 let state, order, index, results, startedAt, raf, transition, session = 0, active = false;
-let loaded = false;
 const cached = new Map();
 
-async function preload() {
-  await Promise.all(movies.map(movie => new Promise((resolve, reject) => {
+function loadFrame(file) {
+  if (cached.has(file)) return Promise.resolve(cached.get(file));
+  return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => { cached.set(movie.image, image); resolve(); };
+    image.onload = () => { cached.set(file, image.src); resolve(image.src); };
     image.onerror = () => reject(new Error('Не удалось загрузить кадр.'));
-    image.src = 'images/' + movie.image;
-  })));
-  loaded = true;
+    image.src = 'images/' + file;
+  });
+}
+
+async function prepareMovie(movie) {
+  for (const file of shuffled(movie.frames)) {
+    try {
+      return { ...movie, frame: await loadFrame(file) };
+    } catch {
+      // Try another frame before replacing the film.
+    }
+  }
+  return null;
+}
+
+async function prepareGame() {
+  const candidates = shuffled(movies);
+  const rounds = await Promise.all(candidates.splice(0, RULES.rounds).map(prepareMovie));
+  for (let i = 0; i < rounds.length; i++) {
+    while (!rounds[i] && candidates.length) {
+      rounds[i] = await prepareMovie(candidates.shift());
+    }
+  }
+  if (rounds.length < RULES.rounds || rounds.some(round => !round)) {
+    throw new Error('Не хватает кадров для партии.');
+  }
+  return rounds;
 }
 
 function screen(name) {
@@ -56,17 +114,16 @@ function tick(now) {
   else raf = requestAnimationFrame(tick);
 }
 async function start() {
+  enableAudio();
   cancel();
   const token = session;
   $('play').disabled = true;
   $('again').disabled = true;
   try {
-    if (!loaded) {
-      $('load-status').textContent = 'Загружаем десять кадров…';
-      await preload();
-    }
+    $('load-status').textContent = 'Загружаем кадры…';
+    const rounds = await prepareGame();
     if (token !== session) return;
-    order = shuffled(movies);
+    order = rounds;
     state = { score: 0, health: RULES.maxHealth, correct: 0 };
     index = 0;
     results = [];
@@ -93,7 +150,7 @@ function nextRound() {
   $('submit').disabled = true;
   // Cached image has already loaded; allow it to render before starting the timer.
   const frame = $('frame');
-  frame.src = cached.get(movie.image).src;
+  frame.src = movie.frame;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token !== session) return;
     $('answer').disabled = false;
@@ -111,6 +168,7 @@ function settle(correct, timeout, elapsed) {
   $('answer').disabled = true;
   $('submit').disabled = true;
   const result = resolveRound(state, correct, elapsed);
+  playFeedback(result.valid);
   state = { score: result.score, health: result.health, correct: result.correct };
   results[index] = result.valid ? 'good' : 'bad';
   hud();
@@ -129,11 +187,11 @@ function settle(correct, timeout, elapsed) {
 function end() {
   cancel();
   screen('finish');
-  $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === movies.length ? 'Идеальное прохождение!' : 'Все раунды пройдены';
+  $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === order.length ? 'Идеальное прохождение!' : 'Все раунды пройдены';
   $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все десять раундов.';
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = state.health + ' / 100';
-  $('end-correct').textContent = state.correct + ' / 10';
+  $('end-correct').textContent = state.correct + ' / ' + order.length;
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {

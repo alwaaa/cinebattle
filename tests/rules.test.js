@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { movies } from '../dist/movies.js';
-import { pointsForElapsed, matchesMovie, resolveRound, shuffled } from '../dist/rules.js';
+import { statSync } from 'node:fs';
+import { movies } from '../movies.js';
+import { pointsForElapsed, matchesMovie, resolveRound, shuffled } from '../rules.js';
 test('score endpoints and linear decrease', () => {
   assert.equal(pointsForElapsed(0), 5000);
   assert.equal(pointsForElapsed(999), 5000);
@@ -33,7 +34,16 @@ test('perfect game yields 50000, 100 health, 10 correct',()=>{
   for(let i=0;i<10;i++) state=resolveRound(state,true,500);
   assert.equal(state.score,50000);assert.equal(state.health,100);assert.equal(state.correct,10);
 });
-test('10 unique films and shuffle preserves them',()=>{
-  assert.equal(movies.length,10); assert.equal(new Set(movies.map(x=>x.image)).size,10);
+test('20 unique films with local frames and shuffle preserves them',()=>{
+  assert.equal(movies.length, 20);
+  assert.equal(new Set(movies.map(movie => movie.title)).size, 20);
+  assert.ok(movies.some(movie => movie.frames.length > 1));
+  for (const movie of movies) {
+    assert.ok(matchesMovie(movie.title, movie));
+    assert.ok(movie.frames.length > 0);
+    for (const frame of movie.frames) {
+      assert.ok(statSync(new URL('../images/' + frame, import.meta.url)).size > 0);
+    }
+  }
   assert.deepEqual(shuffled(movies).map(x=>x.title).sort(),movies.map(x=>x.title).sort());
 });

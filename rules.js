@@ -1,4 +1,4 @@
-export const RULES = Object.freeze({ roundMs: 10000, maxHealth: 100, penalty: 20, maxPoints: 5000 });
+export const RULES = Object.freeze({ rounds: 10, roundMs: 10000, maxHealth: 100, penalty: 20, maxPoints: 5000 });
 export function pointsForElapsed(elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs >= RULES.roundMs) return 0;
   if (elapsedMs <= 1000) return RULES.maxPoints;

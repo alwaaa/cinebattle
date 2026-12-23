@@ -31,12 +31,77 @@
 .dialog-actions { justify-content: flex-end; }
 .leaderboard { margin: 42px auto; padding: clamp(20px, 5vw, 42px); }
 .leaderboard h1 { font-size: clamp(32px, 5vw, 52px); margin: 0; }
+.leaderboard #leaderboard-scope { margin: 10px 0 0; }
+.leaderboard [role="status"]:empty { display: none; }
 .table-wrap { overflow-x: auto; margin: 20px 0; }
 .leaderboard table { width: 100%; border-collapse: collapse; text-align: left; }
 .leaderboard th, .leaderboard td { padding: 14px 10px; border-bottom: 1px solid var(--line); }
 .leaderboard th { color: var(--muted); font-weight: 600; }
 .leaderboard td { overflow-wrap: anywhere; }
 .leaderboard td:nth-child(3) { color: var(--accent); font-variant-numeric: tabular-nums; }
+.leaderboard-pagination {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.leaderboard-pagination .quiet,
+.leaderboard-actions .quiet {
+  min-height: 46px;
+  padding: 10px 20px;
+  color: var(--text);
+  background: #292e37;
+  border: 1px solid #525b68;
+  border-radius: 9px;
+  font-weight: 650;
+}
+.leaderboard-pagination .quiet:first-child { justify-self: start; }
+.leaderboard-pagination .quiet:last-child { justify-self: end; }
+.leaderboard-pagination .quiet:disabled {
+  opacity: 1;
+  color: #a3a8b1;
+  background: #22262d;
+  border-color: #3b424d;
+}
+.leaderboard-pagination .quiet:hover:not(:disabled),
+.leaderboard-actions .quiet:hover {
+  background: #353c47;
+  border-color: #798391;
+}
+#page-number {
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 8px 16px;
+  border: 1px solid #414854;
+  border-radius: 999px;
+  background: #22262d;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.leaderboard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 24px;
+}
+@media (max-width: 480px) {
+  .leaderboard { margin: 24px auto; }
+  .leaderboard-pagination { gap: 8px; }
+  .leaderboard-pagination .quiet { padding: 9px 10px; }
+  #page-number { padding: 7px 9px; font-size: 12px; }
+  .leaderboard-actions { gap: 10px; margin-top: 18px; }
+}
+@media (max-width: 360px) {
+  .leaderboard-pagination { grid-template-columns: 1fr 1fr; }
+  #page-number { grid-column: 1 / -1; grid-row: 1; justify-self: center; }
+}
 #retry-save { margin: 12px 0; }
 #save-status { margin-bottom: 15px; }
 #finish-home { width: 100%; margin-top: 10px; min-height: 44px; }

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#111317">
   <title>Cinebattle — угадай фильм</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="src/leaderboard.css">
   <script type="module" src="game.js"></script>
 </head>
 <body>
@@ -24,7 +25,10 @@
           <div><strong>15</strong><span>секунд на ответ</span></div>
           <div><strong>50 000</strong><span>очков максимум</span></div>
         </div>
-        <button id="play" class="primary">Начать игру</button>
+        <div class="home-actions">
+          <button id="play" class="primary">Играть</button>
+          <button id="open-leaderboard" class="quiet">Лидерборд</button>
+        </div>
         <p class="muted small" id="load-status" role="status">Принимаются названия на русском и английском.</p>
       </div>
       <div class="intro-visual" aria-hidden="true">
@@ -71,7 +75,26 @@
       <p class="lead" id="end-description"></p>
       <div class="final-score"><span>Набранные очки</span><strong id="end-score">0</strong><span>из 50 000</span></div>
       <div class="end-stats"><div><span>Здоровье</span><strong id="end-health">100 / 100</strong></div><div><span>Верные ответы</span><strong id="end-correct">0 / 10</strong></div></div>
+      <p class="muted small" id="save-status" role="status"></p>
+      <button id="retry-save" class="quiet" hidden>Повторить сохранение</button>
       <button id="again" class="primary">Играть ещё раз</button>
+      <button id="finish-home" class="quiet">На главную</button>
+    </section>
+    <section id="leaderboard" class="leaderboard" hidden>
+      <p class="eyebrow">Общая статистика</p>
+      <h1>Лидерборд</h1>
+      <p id="leaderboard-scope" class="muted"></p>
+      <p role="status" class="muted"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Место</th><th scope="col">Игрок</th><th scope="col">Очки</th><th scope="col">Здоровье</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="home-actions">
+        <button id="back-home" class="primary">На главную</button>
+        <button id="refresh-leaderboard" class="quiet">Обновить</button>
+      </div>
     </section>
     <footer><span>Cinebattle · Прототип</span><span>До 5000 очков за ответ</span></footer>
   </main>

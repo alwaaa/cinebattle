@@ -1,0 +1,65 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, extname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createResultStore } from './store.js';
+import { validateResult } from './results.js';
+import { rankResults } from '../src/rank-results.js';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+
+function json(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+
+async function readJson(req) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 4096) throw new Error('Слишком большой запрос.');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export function createAppServer({ dataFile = resolve(root, 'data/results.json') } = {}) {
+  const store = createResultStore(dataFile);
+  return createServer(async (req, res) => {
+    try {
+      const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path === '/api/leaderboard' && req.method === 'GET') {
+        return json(res, 200, rankResults(await store.list()).map(({ nickname, score, health }) => ({ nickname, score, health })));
+      }
+      if (path === '/api/results' && req.method === 'POST') {
+        let result;
+        try { result = validateResult(await readJson(req)); }
+        catch { return json(res, 400, { error: 'Некорректный результат.' }); }
+        await store.add(result);
+        return json(res, 201, { saved: true });
+      }
+      if (path.startsWith('/api/')) return json(res, 404, { error: 'Не найдено.' });
+      if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Метод не поддерживается.' });
+      const relative = path === '/' ? 'index.html' : path.slice(1);
+      const allowed = /^(index\.html|styles\.css|game\.js|rules\.js|movies\.js|src\/[\w-]+\.(js|css)|images\/[\w/-]+\.(jpg|png|webp))$/.test(relative);
+      const file = resolve(root, relative);
+      if (!allowed || !file.startsWith(resolve(root) + sep) || !types[extname(file)]) return json(res, 404, { error: 'Не найдено.' });
+      let content;
+      try { content = await readFile(file); }
+      catch { return json(res, 404, { error: 'Не найдено.' }); }
+      res.writeHead(200, { 'Content-Type': types[extname(file)], 'X-Content-Type-Options': 'nosniff' });
+      res.end(req.method === 'HEAD' ? undefined : content);
+    } catch (error) {
+      console.error(error);
+      if (!res.headersSent) json(res, 500, { error: 'Ошибка сервера.' });
+      else res.end();
+    }
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const port = Number(process.env.PORT || 8000);
+  createAppServer().listen(port, () => console.log('Cinebattle: http://localhost:' + port));
+}

@@ -1,5 +1,8 @@
 import { movies } from './movies.js';
 import { RULES, matchesMovie, resolveRound, shuffled } from './rules.js';
+import { createPlayerDialog } from './src/player-dialog.js';
+import { createLeaderboard } from './src/leaderboard.js';
+import { saveResult } from './src/results-api.js';
 
 let audio;
 
@@ -37,7 +40,9 @@ function playFeedback(correct) {
 
 const $ = id => document.getElementById(id);
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
+const answerHint = 'Принимаются названия на русском и английском.';
 let state, order, index, results, startedAt, raf, transition, session = 0, active = false;
+let player, pendingResult;
 const cached = new Map();
 
 function loadFrame(file) {
@@ -76,7 +81,7 @@ async function prepareGame() {
 }
 
 function screen(name) {
-  for (const id of ['start', 'game', 'finish']) $(id).hidden = id !== name;
+  for (const id of ['start', 'game', 'finish', 'leaderboard']) $(id).hidden = id !== name;
   $('restart').hidden = name !== 'game';
 }
 function cancel() {
@@ -119,6 +124,8 @@ async function start() {
   const token = session;
   $('play').disabled = true;
   $('again').disabled = true;
+  $('open-leaderboard').disabled = true;
+  $('finish-home').disabled = true;
   try {
     $('load-status').textContent = 'Загружаем кадры…';
     const rounds = await prepareGame();
@@ -128,6 +135,7 @@ async function start() {
     index = 0;
     results = [];
     screen('game');
+    $('load-status').textContent = answerHint;
     nextRound();
   } catch (error) {
     if (token !== session) return;
@@ -136,6 +144,8 @@ async function start() {
   } finally {
     $('play').disabled = false;
     $('again').disabled = false;
+    $('open-leaderboard').disabled = false;
+    $('finish-home').disabled = false;
   }
 }
 function nextRound() {
@@ -184,6 +194,24 @@ function settle(correct, timeout, elapsed) {
     else { index++; nextRound(); }
   }, 1250);
 }
+async function persistResult() {
+  if (!pendingResult) return;
+  const result = pendingResult;
+  $('save-status').textContent = 'Сохраняем результат…';
+  $('retry-save').hidden = true;
+  try {
+    const mode = await saveResult(result.player, result.score, result.health, result.id);
+    if (pendingResult !== result) return;
+    pendingResult = null;
+    $('save-status').textContent = mode === 'local'
+      ? 'Результат сохранён в этом браузере.'
+      : 'Результат сохранён в лидерборде.';
+  } catch {
+    if (pendingResult !== result) return;
+    $('save-status').textContent = 'Не удалось сохранить результат.';
+    $('retry-save').hidden = false;
+  }
+}
 function end() {
   cancel();
   screen('finish');
@@ -192,6 +220,10 @@ function end() {
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = state.health + ' / 100';
   $('end-correct').textContent = state.correct + ' / ' + order.length;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  pendingResult = { player, score: state.score, health: state.health, id };
+  void persistResult();
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {
@@ -200,6 +232,23 @@ $('answer-form').addEventListener('submit', event => {
   const elapsed = performance.now() - startedAt;
   settle(matchesMovie($('answer').value, order[index]), elapsed >= RULES.roundMs, elapsed);
 });
-$('play').addEventListener('click', start);
-$('again').addEventListener('click', start);
-$('restart').addEventListener('click', () => { cancel(); screen('start'); $('load-status').textContent = 'Принимаются названия на русском и английском.'; $('play').focus(); });
+const askPlayer = createPlayerDialog();
+async function play() {
+  const selected = await askPlayer();
+  if (!selected) return;
+  player = selected;
+  await start();
+}
+createLeaderboard({ showScreen: screen });
+$('play').addEventListener('click', play);
+$('again').addEventListener('click', play);
+$('retry-save').addEventListener('click', persistResult);
+$('finish-home').addEventListener('click', () => {
+  screen('start');
+  $('play').focus();
+});
+$('restart').addEventListener('click', () => {
+  cancel();
+  screen('start');
+  $('play').focus();
+});

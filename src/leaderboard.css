@@ -1,0 +1,42 @@
+.home-actions, .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.home-actions .quiet, .dialog-actions .quiet { min-height: 50px; padding: 12px 20px; }
+.player-dialog, .leaderboard {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.player-dialog { width: min(420px, calc(100% - 32px)); padding: 28px; }
+.player-dialog::backdrop { background: #08090bc9; }
+.player-dialog h2 { margin: 0 0 8px; }
+.player-dialog form > label:not(.anonymous-option) { display: block; margin: 22px 0 8px; font-weight: 650; }
+.player-dialog #player-name {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid #424852;
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+}
+.player-dialog #player-name:disabled { opacity: .5; }
+.anonymous-option { display: flex; gap: 10px; align-items: center; margin-top: 16px; cursor: pointer; }
+.anonymous-option input { width: 19px; height: 19px; accent-color: var(--accent); }
+.player-error { color: var(--red); font-size: 14px; }
+.dialog-actions { justify-content: flex-end; }
+.leaderboard { margin: 42px auto; padding: clamp(20px, 5vw, 42px); }
+.leaderboard h1 { font-size: clamp(32px, 5vw, 52px); margin: 0; }
+.table-wrap { overflow-x: auto; margin: 20px 0; }
+.leaderboard table { width: 100%; border-collapse: collapse; text-align: left; }
+.leaderboard th, .leaderboard td { padding: 14px 10px; border-bottom: 1px solid var(--line); }
+.leaderboard th { color: var(--muted); font-weight: 600; }
+.leaderboard td { overflow-wrap: anywhere; }
+.leaderboard td:nth-child(3) { color: var(--accent); font-variant-numeric: tabular-nums; }
+#retry-save { margin: 12px 0; }
+#save-status { margin-bottom: 15px; }
+#finish-home { width: 100%; margin-top: 10px; min-height: 44px; }

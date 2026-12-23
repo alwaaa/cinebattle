@@ -1,1 +1,9 @@
-{"name":"kinokadr","private":true,"type":"module","scripts":{"test":"node --test"}}
+{
+  "name": "kinokadr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  }
+}

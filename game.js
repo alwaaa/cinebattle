@@ -45,6 +45,7 @@ const frameTimeoutMs = 18000;
 const preparationTimeoutMs = 30000;
 let state, order, index, results, startedAt, raf, transition, session = 0, active = false;
 let player, pendingResult;
+let healthAnimation;
 const cached = new Map();
 
 function loadFrame(file, signal) {
@@ -111,12 +112,24 @@ function cancel() {
   active = false;
   cancelAnimationFrame(raf);
   clearTimeout(transition);
+  healthAnimation?.cancel();
+  healthAnimation = null;
   session++;
+}
+function showHealthLoss(previous, current) {
+  healthAnimation?.cancel();
+  const loss = $('health-loss');
+  const amount = Math.max(0, previous - current);
+  if (!amount || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  loss.style.left = current / RULES.maxHealth * 100 + '%';
+  healthAnimation = loss.animate([
+    { width: amount / RULES.maxHealth * 100 + '%' },
+    { width: '0%' }
+  ], { duration: 850, delay: 250, easing: 'ease-in-out', fill: 'backwards' });
 }
 function hud() {
   $('health-value').textContent = state.health + ' / 100';
   $('health-fill').style.width = state.health + '%';
-  $('health-fill').style.background = state.health <= 40 ? 'var(--red)' : 'var(--green)';
   $('health-track').setAttribute('aria-valuenow', state.health);
   $('score').textContent = fmt(state.score);
   $('round-no').textContent = String(index + 1).padStart(2, '0');
@@ -205,18 +218,19 @@ function settle(correct, timeout, elapsed) {
   $('skip').disabled = true;
   const result = resolveRound(state, correct, elapsed);
   playFeedback(result.valid);
+  const previousHealth = state.health;
   state = { score: result.score, health: result.health, correct: result.correct };
   results[index] = result.valid ? 'good' : 'bad';
   hud();
+  if (!result.valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, RULES.roundMs - elapsed));
   $('feedback').className = 'feedback ' + results[index];
   const title = order[index].title + ' (' + order[index].year + ')';
   $('feedback').textContent = result.valid ? 'Верно! ' + title + ' · +' + fmt(result.earned) + ' очков' : (timeout ? 'Время вышло!' : 'Неверно!') + ' ' + title + ' · −20 здоровья';
-  if (!state.health) { end(); return; }
   const token = session;
   transition = setTimeout(() => {
     if (token !== session) return;
-    if (index + 1 >= order.length) end();
+    if (!state.health || index + 1 >= order.length) end();
     else { index++; nextRound(); }
   }, 1250);
 }
@@ -262,13 +276,20 @@ $('skip').addEventListener('click', () => {
   if (!active) return;
   active = false;
   cancelAnimationFrame(raf);
+  const previousHealth = state.health;
   state = skipRound(state);
   results[index] = 'skipped';
   $('answer').disabled = true;
   $('submit').disabled = true;
   $('skip').disabled = true;
-  if (!state.health || index + 1 >= order.length) end();
-  else { index++; nextRound(); }
+  hud();
+  showHealthLoss(previousHealth, state.health);
+  const token = session;
+  transition = setTimeout(() => {
+    if (token !== session) return;
+    if (!state.health || index + 1 >= order.length) end();
+    else { index++; nextRound(); }
+  }, 1250);
 });
 const askPlayer = createPlayerDialog();
 async function play() {

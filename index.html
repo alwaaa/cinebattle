@@ -1,107 +1,284 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111317">
-  <title>Cinebattle — угадай фильм</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="src/leaderboard.css?v=2">
-  <script type="module" src="game.js"></script>
-</head>
-<body>
-  <main class="shell">
-    <header class="top">
-      <div class="brand"><span class="mark" aria-hidden="true">▰</span> Cinebattle</div>
-      <button class="quiet" id="restart" hidden>Начать заново</button>
-    </header>
-    <section id="start" class="intro">
-      <div class="intro-body">
-        <p class="eyebrow">Киновикторина</p>
-        <h1>Угадай фильм<br>по одному кадру.</h1>
-        <p class="lead">Десять фильмов. Пятнадцать секунд на каждый. Чем быстрее ответишь, тем больше очков получишь.</p>
-        <div class="rules">
-          <div><strong>10</strong><span>раундов</span></div>
-          <div><strong>15</strong><span>секунд на ответ</span></div>
-          <div><strong>50 000</strong><span>очков максимум</span></div>
-        </div>
-        <div class="home-actions">
-          <button id="play" class="primary">Играть</button>
-          <button id="open-leaderboard" class="quiet">Лидерборд</button>
-        </div>
-        <p class="muted small" id="load-status" role="status">Принимаются названия на русском и английском.</p>
-      </div>
-      <div class="intro-visual" aria-hidden="true">
-        <svg viewBox="0 0 360 340" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="board" x1="30" y1="110" x2="300" y2="310" gradientUnits="userSpaceOnUse"><stop stop-color="#34373d"/><stop offset="1" stop-color="#17191d"/></linearGradient>
-            <linearGradient id="gold" x1="30" y1="90" x2="300" y2="160" gradientUnits="userSpaceOnUse"><stop stop-color="#ffe2a1"/><stop offset=".55" stop-color="#d7a24d"/><stop offset="1" stop-color="#8c642d"/></linearGradient>
-            <pattern id="stripes" width="64" height="40" patternUnits="userSpaceOnUse"><path d="M0 40 30 0H60L30 40Z" fill="url(#gold)"/></pattern>
-          </defs>
-          <g transform="rotate(-9 180 190)">
-            <rect x="30" y="126" width="300" height="171" rx="9" fill="url(#board)" stroke="#4a4b50" stroke-width="2"/>
-            <rect x="30" y="126" width="300" height="35" rx="4" fill="url(#stripes)"/>
-            <path d="M48 192h264M48 225h264M48 257h264M143 192v33M234 225v32" stroke="#52545a" stroke-width="2"/>
-            <g transform="rotate(-14 34 119)">
-              <rect x="30" y="83" width="300" height="36" rx="5" fill="#222429" stroke="#66605a" stroke-width="2"/>
-              <rect x="32" y="85" width="296" height="32" rx="3" fill="url(#stripes)"/>
-            </g>
-            <circle cx="40" cy="126" r="8" fill="#b68b49" stroke="#e1b870" stroke-width="2"/>
-          </g>
-        </svg>
-      </div>
-    </section>
-    <section id="game" hidden>
-      <div class="hud">
-        <div class="metric health">
-          <div class="metric-label">Здоровье <span id="health-value">100 / 100</span></div>
-          <div class="track" role="progressbar" aria-label="Здоровье" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="health-track"><div id="health-loss" class="health-loss"></div><div id="health-fill" class="fill"></div></div>
-        </div>
-        <div class="metric"><div class="metric-label">Раунд</div><div class="metric-value"><span id="round-no">01</span><span class="denominator"> / 10</span></div></div>
-        <div class="metric score"><div class="metric-label">Очки</div><div class="metric-value" id="score">0</div></div>
-      </div>
-      <div class="timer-row"><div class="time-track" role="progressbar" aria-label="Оставшееся время" aria-valuemin="0" aria-valuemax="15" aria-valuenow="15" id="time-track"><div class="time-fill" id="time-fill"></div></div><div id="time" class="time">15.0 с</div></div>
-      <div class="frame"><img id="frame" alt="Кадр из загадочного фильма"><span id="frame-loading" hidden>Загружаем кадр…</span></div>
-      <div class="round-dots" id="dots" aria-label="Прогресс"></div>
-      <form id="answer-form" class="answer">
-        <label for="answer">Как называется этот фильм?</label>
-        <div class="answer-row"><input id="answer" placeholder="Введите название фильма" autocomplete="off" spellcheck="false" maxlength="160" required><button id="submit" class="primary" type="submit">Ответить</button><button id="skip" class="quiet" type="button" disabled>Пропустить</button></div>
-        <div class="feedback" aria-live="polite" id="feedback">Нажми Enter, чтобы отправить ответ.</div>
-      </form>
-    </section>
-    <section id="finish" class="finish" hidden>
-      <p class="eyebrow" id="end-label">Результат</p>
-      <h1 id="end-title">Игра завершена</h1>
-      <p class="lead" id="end-description"></p>
-      <div class="final-score"><span>Набранные очки</span><strong id="end-score">0</strong><span>из 50 000</span></div>
-      <div class="end-stats"><div><span>Здоровье</span><strong id="end-health">100 / 100</strong></div><div><span>Верные ответы</span><strong id="end-correct">0 / 10</strong></div></div>
-      <p class="muted small" id="save-status" role="status"></p>
-      <button id="retry-save" class="quiet" hidden>Повторить сохранение</button>
-      <button id="again" class="primary">Играть ещё раз</button>
-      <button id="finish-home" class="quiet">На главную</button>
-    </section>
-    <section id="leaderboard" class="leaderboard" hidden>
-      <p class="eyebrow">Общая статистика</p>
-      <h1>Лидерборд</h1>
-      <p id="leaderboard-scope" class="muted"></p>
-      <p role="status" class="muted"></p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th scope="col">Место</th><th scope="col">Игрок</th><th scope="col">Очки</th><th scope="col">Здоровье</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <nav class="leaderboard-pagination" aria-label="Страницы лидерборда">
-        <button id="previous-page" class="quiet" disabled>Назад</button>
-        <span id="page-number" aria-live="polite"></span>
-        <button id="next-page" class="quiet" disabled>Далее</button>
-      </nav>
-      <div class="leaderboard-actions">
-        <button id="back-home" class="primary">На главную</button>
-        <button id="refresh-leaderboard" class="quiet">Обновить</button>
-      </div>
-    </section>
-    <footer><span>Cinebattle · Прототип</span><span>До 5000 очков за ответ</span></footer>
-  </main>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#111317" />
+        <title>Cinebattle — угадай фильм</title>
+        <link rel="stylesheet" href="styles.css" />
+        <link rel="stylesheet" href="src/leaderboard.css?v=2" />
+        <script type="module" src="game.js"></script>
+    </head>
+    <body>
+        <main class="shell">
+            <header class="top">
+                <div class="brand">
+                    <span class="mark" aria-hidden="true">▰</span> Cinebattle
+                </div>
+                <button class="quiet" id="restart" hidden>Начать заново</button>
+            </header>
+            <section id="start" class="intro">
+                <div class="intro-body">
+                    <p class="eyebrow">Киновикторина</p>
+                    <h1>Угадай фильм<br />по одному кадру.</h1>
+                    <p class="lead">
+                        Десять фильмов. Пятнадцать секунд на каждый. Чем быстрее
+                        ответишь, тем больше очков получишь.
+                    </p>
+                    <div class="rules">
+                        <div><strong>10</strong><span>раундов</span></div>
+                        <div>
+                            <strong>15</strong><span>секунд на ответ</span>
+                        </div>
+                        <div>
+                            <strong>50 000</strong><span>очков максимум</span>
+                        </div>
+                    </div>
+                    <div class="home-actions">
+                        <button id="play" class="primary">Играть</button>
+                        <button id="open-leaderboard" class="quiet">
+                            Лидерборд
+                        </button>
+                    </div>
+                    <p class="muted small" id="load-status" role="status">
+                        Принимаются названия на русском и английском.
+                    </p>
+                </div>
+                <div class="intro-visual" aria-hidden="true">
+                    <svg
+                        viewBox="0 0 360 340"
+                        fill="none"
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
+                        <defs>
+                            <linearGradient
+                                id="board"
+                                x1="30"
+                                y1="110"
+                                x2="300"
+                                y2="310"
+                                gradientUnits="userSpaceOnUse"
+                            >
+                                <stop stop-color="#34373d" />
+                                <stop offset="1" stop-color="#17191d" />
+                            </linearGradient>
+                            <linearGradient
+                                id="gold"
+                                x1="30"
+                                y1="90"
+                                x2="300"
+                                y2="160"
+                                gradientUnits="userSpaceOnUse"
+                            >
+                                <stop stop-color="#ffe2a1" />
+                                <stop offset=".55" stop-color="#d7a24d" />
+                                <stop offset="1" stop-color="#8c642d" />
+                            </linearGradient>
+                            <pattern
+                                id="stripes"
+                                width="64"
+                                height="40"
+                                patternUnits="userSpaceOnUse"
+                            >
+                                <path
+                                    d="M0 40 30 0H60L30 40Z"
+                                    fill="url(#gold)"
+                                />
+                            </pattern>
+                        </defs>
+                        <g transform="rotate(-9 180 190)">
+                            <rect
+                                x="30"
+                                y="126"
+                                width="300"
+                                height="171"
+                                rx="9"
+                                fill="url(#board)"
+                                stroke="#4a4b50"
+                                stroke-width="2"
+                            />
+                            <rect
+                                x="30"
+                                y="126"
+                                width="300"
+                                height="35"
+                                rx="4"
+                                fill="url(#stripes)"
+                            />
+                            <path
+                                d="M48 192h264M48 225h264M48 257h264M143 192v33M234 225v32"
+                                stroke="#52545a"
+                                stroke-width="2"
+                            />
+                            <g transform="rotate(-14 34 119)">
+                                <rect
+                                    x="30"
+                                    y="83"
+                                    width="300"
+                                    height="36"
+                                    rx="5"
+                                    fill="#222429"
+                                    stroke="#66605a"
+                                    stroke-width="2"
+                                />
+                                <rect
+                                    x="32"
+                                    y="85"
+                                    width="296"
+                                    height="32"
+                                    rx="3"
+                                    fill="url(#stripes)"
+                                />
+                            </g>
+                            <circle
+                                cx="40"
+                                cy="126"
+                                r="8"
+                                fill="#b68b49"
+                                stroke="#e1b870"
+                                stroke-width="2"
+                            />
+                        </g>
+                    </svg>
+                </div>
+            </section>
+            <section id="game" hidden>
+                <div class="hud">
+                    <div class="metric health">
+                        <div class="metric-label">
+                            Здоровье <span id="health-value">100 / 100</span>
+                        </div>
+                        <div
+                            class="track"
+                            role="progressbar"
+                            aria-label="Здоровье"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                            aria-valuenow="100"
+                            id="health-track"
+                        >
+                            <div id="health-loss" class="health-loss"></div>
+                            <div id="health-fill" class="fill"></div>
+                        </div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">Раунд</div>
+                        <div class="metric-value">
+                            <span id="round-no">01</span
+                            ><span class="denominator"> / 10</span>
+                        </div>
+                    </div>
+                    <div class="metric score">
+                        <div class="metric-label">Очки</div>
+                        <div class="metric-value" id="score">0</div>
+                    </div>
+                </div>
+                <div class="timer-row">
+                    <div
+                        class="time-track"
+                        role="progressbar"
+                        aria-label="Оставшееся время"
+                        aria-valuemin="0"
+                        aria-valuemax="15"
+                        aria-valuenow="15"
+                        id="time-track"
+                    >
+                        <div class="time-fill" id="time-fill"></div>
+                    </div>
+                    <div id="time" class="time">15.0 с</div>
+                </div>
+                <div class="frame">
+                    <img id="frame" alt="Кадр из загадочного фильма" /><span
+                        id="frame-loading"
+                        hidden
+                        >Загружаем кадр…</span
+                    >
+                </div>
+                <div class="round-dots" id="dots" aria-label="Прогресс"></div>
+                <form id="answer-form" class="answer">
+                    <label for="answer">Как называется этот фильм?</label>
+                    <div class="answer-row">
+                        <input
+                            id="answer"
+                            placeholder="Введите название фильма"
+                            autocomplete="off"
+                            spellcheck="false"
+                            maxlength="160"
+                            required
+                        /><button id="submit" class="primary" type="submit">
+                            Ответить</button
+                        ><button id="skip" class="quiet" type="button" disabled>
+                            Пропустить
+                        </button>
+                    </div>
+                    <div class="feedback" aria-live="polite" id="feedback">
+                        Нажми Enter, чтобы отправить ответ.
+                    </div>
+                </form>
+            </section>
+            <section id="finish" class="finish" hidden>
+                <p class="eyebrow" id="end-label">Результат</p>
+                <h1 id="end-title">Игра завершена</h1>
+                <p class="lead" id="end-description"></p>
+                <div class="final-score">
+                    <span>Набранные очки</span><strong id="end-score">0</strong
+                    ><span>из 50 000</span>
+                </div>
+                <div class="end-stats">
+                    <div>
+                        <span>Здоровье</span
+                        ><strong id="end-health">100 / 100</strong>
+                    </div>
+                    <div>
+                        <span>Верные ответы</span
+                        ><strong id="end-correct">0 / 10</strong>
+                    </div>
+                </div>
+                <p class="muted small" id="save-status" role="status"></p>
+                <button id="retry-save" class="quiet" hidden>
+                    Повторить сохранение
+                </button>
+                <button id="again" class="primary">Играть ещё раз</button>
+                <button id="finish-home" class="quiet">На главную</button>
+            </section>
+            <section id="leaderboard" class="leaderboard" hidden>
+                <p class="eyebrow">Общая статистика</p>
+                <h1>Лидерборд</h1>
+                <p id="leaderboard-scope" class="muted"></p>
+                <p role="status" class="muted"></p>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Место</th>
+                                <th scope="col">Игрок</th>
+                                <th scope="col">Очки</th>
+                                <th scope="col">Здоровье</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <nav
+                    class="leaderboard-pagination"
+                    aria-label="Страницы лидерборда"
+                >
+                    <button id="previous-page" class="quiet" disabled>
+                        Назад
+                    </button>
+                    <span id="page-number" aria-live="polite"></span>
+                    <button id="next-page" class="quiet" disabled>Далее</button>
+                </nav>
+                <div class="leaderboard-actions">
+                    <button id="back-home" class="primary">На главную</button>
+                    <button id="refresh-leaderboard" class="quiet">
+                        Обновить
+                    </button>
+                </div>
+            </section>
+            <footer>
+                <span>Cinebattle</span><span>До 5000 очков за ответ</span>
+            </footer>
+        </main>
+    </body>
 </html>

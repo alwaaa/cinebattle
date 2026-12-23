@@ -4,6 +4,8 @@
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* Minimalist landing page */
+.answer-row .quiet { min-height: 50px; }
+.dot.skipped { background: var(--muted); }
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);

@@ -1,5 +1,5 @@
 import { movies } from './movies.js';
-import { RULES, matchesMovie, resolveRound, shuffled } from './rules.js';
+import { RULES, matchesMovie, resolveRound, skipRound, shuffled } from './rules.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { saveResult } from './src/results-api.js';
@@ -123,7 +123,7 @@ function hud() {
   $('dots').replaceChildren(...order.map((_, i) => {
     const dot = document.createElement('span');
     dot.className = 'dot ' + (results[i] ?? (i === index ? 'active' : ''));
-    dot.title = 'Раунд ' + (i + 1) + (results[i] === 'good' ? ': верно' : results[i] === 'bad' ? ': ошибка' : '');
+    dot.title = 'Раунд ' + (i + 1) + (results[i] === 'good' ? ': верно' : results[i] === 'bad' ? ': ошибка' : results[i] === 'skipped' ? ': пропущен' : '');
     return dot;
   }));
 }
@@ -181,6 +181,7 @@ function nextRound() {
   $('answer').value = '';
   $('answer').disabled = true;
   $('submit').disabled = true;
+  $('skip').disabled = true;
   // Cached image has already loaded; allow it to render before starting the timer.
   const frame = $('frame');
   frame.src = movie.frame;
@@ -188,6 +189,7 @@ function nextRound() {
     if (token !== session) return;
     $('answer').disabled = false;
     $('submit').disabled = false;
+    $('skip').disabled = false;
     $('answer').focus({preventScroll:true});
     startedAt = performance.now();
     active = true;
@@ -200,6 +202,7 @@ function settle(correct, timeout, elapsed) {
   cancelAnimationFrame(raf);
   $('answer').disabled = true;
   $('submit').disabled = true;
+  $('skip').disabled = true;
   const result = resolveRound(state, correct, elapsed);
   playFeedback(result.valid);
   state = { score: result.score, health: result.health, correct: result.correct };
@@ -254,6 +257,18 @@ $('answer-form').addEventListener('submit', event => {
   if (!active || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
   settle(matchesMovie($('answer').value, order[index]), elapsed >= RULES.roundMs, elapsed);
+});
+$('skip').addEventListener('click', () => {
+  if (!active) return;
+  active = false;
+  cancelAnimationFrame(raf);
+  state = skipRound(state);
+  results[index] = 'skipped';
+  $('answer').disabled = true;
+  $('submit').disabled = true;
+  $('skip').disabled = true;
+  if (!state.health || index + 1 >= order.length) end();
+  else { index++; nextRound(); }
 });
 const askPlayer = createPlayerDialog();
 async function play() {

@@ -20,6 +20,9 @@ export function resolveRound(state, correct, elapsedMs) {
   const earned = valid ? pointsForElapsed(elapsedMs) : 0;
   return { score: state.score + earned, health: valid ? state.health : Math.max(0, state.health - RULES.penalty), correct: state.correct + Number(valid), earned, valid };
 }
+export function skipRound(state) {
+  return { score: state.score, health: Math.max(0, state.health - RULES.penalty), correct: state.correct };
+}
 export function shuffled(list) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {

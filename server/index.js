@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createResultStore } from './store.js';
+import { createPostgresStore } from './postgres-store.js';
 import { validateResult } from './results.js';
 import { rankResults } from '../src/rank-results.js';
 
@@ -25,8 +26,8 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-export function createAppServer({ dataFile = resolve(root, 'data/results.json') } = {}) {
-  const store = createResultStore(dataFile);
+export function createAppServer({ dataFile = resolve(root, 'data/results.json'), databaseUrl } = {}) {
+  const store = databaseUrl ? createPostgresStore(databaseUrl) : createResultStore(dataFile);
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
@@ -60,6 +61,9 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json') 
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.env.RENDER && !process.env.DATABASE_URL) {
+    throw new Error('Для общего лидерборда на Render требуется DATABASE_URL.');
+  }
   const port = Number(process.env.PORT || 8000);
-  createAppServer().listen(port, () => console.log('Cinebattle: http://localhost:' + port));
+  createAppServer({ databaseUrl: process.env.DATABASE_URL }).listen(port, () => console.log('Cinebattle: http://localhost:' + port));
 }

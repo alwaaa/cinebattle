@@ -41,24 +41,44 @@ function playFeedback(correct) {
 const $ = id => document.getElementById(id);
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 const answerHint = 'Принимаются названия на русском и английском.';
+const frameTimeoutMs = 18000;
+const preparationTimeoutMs = 30000;
 let state, order, index, results, startedAt, raf, transition, session = 0, active = false;
 let player, pendingResult;
 const cached = new Map();
 
-function loadFrame(file) {
+function loadFrame(file, signal) {
   if (cached.has(file)) return Promise.resolve(cached.get(file));
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => { cached.set(file, image.src); resolve(image.src); };
-    image.onerror = () => reject(new Error('Не удалось загрузить кадр.'));
+    const timer = setTimeout(fail, frameTimeoutMs);
+    function cleanup() {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', fail);
+      image.onload = null;
+      image.onerror = null;
+    }
+    function fail() {
+      cleanup();
+      image.removeAttribute('src');
+      reject(new Error('Не удалось загрузить кадр.'));
+    }
+    image.onload = () => {
+      cleanup();
+      cached.set(file, image.src);
+      resolve(image.src);
+    };
+    image.onerror = fail;
+    signal.addEventListener('abort', fail, { once: true });
     image.src = 'images/' + file;
   });
 }
 
-async function prepareMovie(movie) {
+async function prepareMovie(movie, signal) {
   for (const file of shuffled(movie.frames)) {
+    signal.throwIfAborted();
     try {
-      return { ...movie, frame: await loadFrame(file) };
+      return { ...movie, frame: await loadFrame(file, signal) };
     } catch {
       // Try another frame before replacing the film.
     }
@@ -67,13 +87,16 @@ async function prepareMovie(movie) {
 }
 
 async function prepareGame() {
+  const signal = AbortSignal.timeout(preparationTimeoutMs);
   const candidates = shuffled(movies);
-  const rounds = await Promise.all(candidates.splice(0, RULES.rounds).map(prepareMovie));
-  for (let i = 0; i < rounds.length; i++) {
-    while (!rounds[i] && candidates.length) {
-      rounds[i] = await prepareMovie(candidates.shift());
+  const selected = candidates.splice(0, RULES.rounds);
+  const rounds = await Promise.all(selected.map(async movie => {
+    let round = await prepareMovie(movie, signal);
+    while (!round && candidates.length) {
+      round = await prepareMovie(candidates.shift(), signal);
     }
-  }
+    return round;
+  }));
   if (rounds.length < RULES.rounds || rounds.some(round => !round)) {
     throw new Error('Не хватает кадров для партии.');
   }

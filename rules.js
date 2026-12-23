@@ -10,7 +10,7 @@ export function normalize(value) {
 }
 export function matchesMovie(value, movie) {
   const clean = normalize(value);
-  return !!clean && movie.aliases.some(alias => {
+  return !!clean && [movie.title, ...movie.aliases].some(alias => {
     const expected = normalize(alias);
     return clean === expected || clean === expected + ' ' + movie.year;
   });

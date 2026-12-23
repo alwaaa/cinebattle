@@ -34,9 +34,9 @@ test('perfect game yields 50000, 100 health, 10 correct',()=>{
   for(let i=0;i<10;i++) state=resolveRound(state,true,500);
   assert.equal(state.score,50000);assert.equal(state.health,100);assert.equal(state.correct,10);
 });
-test('20 unique films with local frames and shuffle preserves them',()=>{
-  assert.equal(movies.length, 20);
-  assert.equal(new Set(movies.map(movie => movie.title)).size, 20);
+test('unique films with local frames and shuffle preserves them',()=>{
+  assert.ok(movies.length >= 10);
+  assert.equal(new Set(movies.map(movie => movie.title)).size, movies.length);
   assert.ok(movies.some(movie => movie.frames.length > 1));
   for (const movie of movies) {
     assert.ok(matchesMovie(movie.title, movie));

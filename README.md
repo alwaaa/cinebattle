@@ -6,7 +6,7 @@
 - `styles.css` — оформление.
 - `game.js` — управление раундами, таймером и интерфейсом.
 - `rules.js` — чистые функции правил, расчёта очков и проверки ответов.
-- `movies.js` — каталог 20 фильмов с кадрами и вариантами названий.
+- `movies.js` — каталог фильмов с кадрами и вариантами названий.
 - `images/` — изображения.
 - `tests/rules.test.js` — тесты правил (npm test).
 
@@ -29,15 +29,3 @@
 - Назад в будущее: https://aubtu.biz/1980s-romance-movies
 - Начало: https://www.bluscreens.net/inception.html
 
-Кадры добавленных фильмов взяты из Wikimedia Commons. Сведения о происхождении и условиях использования указаны на страницах файлов.
-
-- Путешествие на Луну. [Селенит](https://commons.wikimedia.org/wiki/File:Trip_to_the_Moon_Selenite_on_Shell.jpg), [памятник](https://commons.wikimedia.org/wiki/File:Trip_to_the_Moon_Statue_Color.jpg).
-- Кабинет доктора Калигари. [Кадр](https://commons.wikimedia.org/wiki/File:CABINETOFDRCALIGARI-05.jpg).
-- Носферату. Симфония ужаса. [Гроб](https://commons.wikimedia.org/wiki/File:Nosferatu.jpg), [арка](https://commons.wikimedia.org/wiki/File:Nosferatu_(1922)_-_Count_Orlok_Standing_In_A_Wooden_Doorway_(Greyscale).png).
-- Шерлок-младший. [Кинозал](https://commons.wikimedia.org/wiki/File:Silent_film_theater_in_Sherlock_Jr.,_1924,_with_Buster_Keaton.png).
-- Золотая лихорадка. [Кадр 1](https://commons.wikimedia.org/wiki/File:The_gold_rush_00.jpg), [кадр 2](https://commons.wikimedia.org/wiki/File:The_gold_rush_01.jpg), [кадр 3](https://commons.wikimedia.org/wiki/File:The_gold_rush_02.jpg).
-- Броненосец «Потёмкин». [Сапоги](https://commons.wikimedia.org/wiki/File:Odessastepsboots.jpg), [лестница](https://commons.wikimedia.org/wiki/File:Potemkinmarch.jpg).
-- Метрополис. [Статуя Хель](https://commons.wikimedia.org/wiki/File:Metropolis_(1927)_-_Hel.jpg).
-- Человек с киноаппаратом. [Киноаппарат](https://commons.wikimedia.org/wiki/File:Man_with_a_Movie_Camera_by_Dziga_Vertov.jpg).
-- Карнавал душ. [Мост](https://commons.wikimedia.org/wiki/File:COS_01.JPG), [клавиши](https://commons.wikimedia.org/wiki/File:COS_07.JPG), [павильон](https://commons.wikimedia.org/wiki/File:COS_10.JPG).
-- Ночь живых мертвецов. [Кадр 1](https://commons.wikimedia.org/wiki/File:Night_of_the_Living_Dead-1.jpg), [кадр 2](https://commons.wikimedia.org/wiki/File:Nightofthelivingdead_screenshot.jpg).

@@ -3,37 +3,37 @@ export const movies = [
     {
         title: "Матрица",
         year: 1999,
-        frames: ["matrix.jpg"],
+        frames: ["matrix/scene-01.jpg"],
         aliases: ["Матрица", "The Matrix", "Matrix"],
     },
     {
         title: "Криминальное чтиво",
         year: 1994,
-        frames: ["pulp.jpg"],
+        frames: ["pulp-fiction/scene-01.jpg"],
         aliases: ["Криминальное чтиво", "Pulp Fiction"],
     },
     {
         title: "Интерстеллар",
         year: 2014,
-        frames: ["interstellar.jpg"],
+        frames: ["interstellar/scene-01.jpg"],
         aliases: ["Интерстеллар", "Интерстелар", "Interstellar"],
     },
     {
         title: "Бойцовский клуб",
         year: 1999,
-        frames: ["fight.jpg"],
+        frames: ["fight-club/scene-01.jpg"],
         aliases: ["Бойцовский клуб", "Fight Club"],
     },
     {
         title: "Форрест Гамп",
         year: 1994,
-        frames: ["forrest.jpg"],
+        frames: ["forrest-gump/scene-01.jpg"],
         aliases: ["Форрест Гамп", "Форест Гамп", "Forrest Gump"],
     },
     {
         title: "Властелин колец: Братство кольца",
         year: 2001,
-        frames: ["rings.jpg"],
+        frames: ["lord-of-the-rings/scene-01.jpg"],
         aliases: [
             "Властелин колец",
             "Братство кольца",
@@ -49,13 +49,13 @@ export const movies = [
     {
         title: "Шоу Трумана",
         year: 1998,
-        frames: ["truman.jpg"],
+        frames: ["truman-show/scene-01.jpg"],
         aliases: ["Шоу Трумана", "The Truman Show", "Truman Show"],
     },
     {
         title: "Тёмный рыцарь",
         year: 2008,
-        frames: ["dark-knight.webp"],
+        frames: ["dark-knight/scene-01.webp"],
         aliases: [
             "Тёмный рыцарь",
             "The Dark Knight",
@@ -66,7 +66,7 @@ export const movies = [
     {
         title: "Назад в будущее",
         year: 1985,
-        frames: ["future.webp"],
+        frames: ["back-to-the-future/scene-01.webp"],
         aliases: [
             "Назад в будущее",
             "Back to the Future",
@@ -77,7 +77,7 @@ export const movies = [
     {
         title: "Начало",
         year: 2010,
-        frames: ["inception.jpg"],
+        frames: ["inception/scene-01.jpg"],
         aliases: ["Начало", "Inception"],
     },
     {
@@ -88,6 +88,109 @@ export const movies = [
             "shining/scene-02.webp",
             "shining/scene-03.webp",
         ],
-        aliases: ["Сияние", "Shining"],
+        aliases: ["Сияние", "The Shining", "Shining"],
+    },
+    {
+        title: "Умница Уилл Хантинг",
+        year: 1997,
+        frames: [
+            "good-will-hunting/scene-01.jpg",
+            "good-will-hunting/scene-02.jpg",
+        ],
+        aliases: [
+            "Good Will Hunting",
+            "Умница Уилл Хантинг",
+            "Умница Уил Хантинг",
+        ],
+    },
+    {
+        title: "Перед Полуночью",
+        year: 2013,
+        frames: ["before-midnight/scene-01.jpg"],
+        aliases: ["Перед полуночью", "Before Midnight"],
+    },
+    {
+        title: "Олдбой",
+        year: 2003,
+        frames: ["oldboy/scene-01.jpg"],
+        aliases: ["Олдбой", "Oldboy", "Old Boy"],
+    },
+    {
+        title: "Падшие ангелы",
+        year: 1995,
+        frames: ["fallen-angels/scene-01.png"],
+        aliases: ["Падшие ангелы", "Fallen Angels"],
+    },
+    {
+        title: "Одарённая",
+        year: 2017,
+        frames: ["gifted/scene-01.jpg"],
+        aliases: ["Одарённая", "Gifted"],
+    },
+    {
+        title: "Левша",
+        year: 2015,
+        frames: ["southpaw/scene-01.jpg"],
+        aliases: ["Левша", "Southpaw"],
+    },
+    {
+        title: "Заводной апельсин",
+        year: 1971,
+        frames: ["a-clockwork-orange/scene-01.jpg"],
+        aliases: ["Заводной апельсин", "A Clockwork Orange", "Clockwork Orange"],
+    },
+    {
+        title: "Апокалипсис сегодня",
+        year: 1979,
+        frames: ["apocalypse-now/scene-01.jpg"],
+        aliases: ["Апокалипсис сегодня", "Apocalypse Now"],
+    },
+    {
+        title: "Крёстный отец",
+        year: 1972,
+        frames: ["godfather/scene-01.jpg"],
+        aliases: ["Крёстный отец", "The Godfather", "Godfather"],
+    },
+    {
+        title: "Схватка",
+        year: 1995,
+        frames: ["heat/scene-01.jpg"],
+        aliases: ["Схватка", "Heat"],
+    },
+    {
+        title: "Малхолланд Драйв",
+        year: 2001,
+        frames: ["mulholland-drive/scene-01.jpg"],
+        aliases: ["Малхолланд Драйв", "Малхолланд", "Mulholland Drive"],
+    },
+    {
+        title: "Лицо со шрамом",
+        year: 1983,
+        frames: ["scarface/scene-01.jpg"],
+        aliases: ["Лицо со шрамом", "Scarface"],
+    },
+    {
+        title: "Таксист",
+        year: 1976,
+        frames: ["taxi-driver/scene-01.jpg"],
+        aliases: ["Таксист", "Taxi Driver"],
+    },
+    {
+        title: "Хороший, плохой, злой",
+        year: 1966,
+        frames: ["the-good-the-bad-and-the-ugly/scene-01.jpg"],
+        aliases: ["Хороший плохой злой", "The Good the Bad and the Ugly", "Il buono il brutto il cattivo"],
+    },
+    {
+        title: "Приглашение",
+        year: 2026,
+        frames: ["the-invite/scene-01.jpg"],
+        aliases: ["Приглашение", "The Invite"],
+    },
+    {
+        title: "Вот это драма!",
+        year: 2026,
+        frames: ["drama/scene-01.jpg"],
+        aliases: ["Вот это драма", "The Drama", "Драма"],
     },
 ];

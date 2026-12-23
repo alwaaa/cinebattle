@@ -1,14 +1,17 @@
 import { getLocalLeaderboard, saveLocalResult } from './local-results.js';
 
 let mode;
+const apiBase = window.location.hostname === 'alwaaa.github.io'
+  ? 'https://cinebattle.onrender.com'
+  : '.';
 
 function request(path, options) {
-  return fetch(path, { ...options, signal: AbortSignal.timeout(8000) });
+  return fetch(apiBase + path, { ...options, signal: AbortSignal.timeout(30000) });
 }
 
 async function loadLeaderboard() {
   if (mode === 'local') return { entries: getLocalLeaderboard(), mode };
-  const response = await request('./api/leaderboard');
+  const response = await request('/api/leaderboard');
   const contentType = response.headers.get('Content-Type') ?? '';
   if (mode === undefined && (response.status === 404 || response.status === 405 ||
       (response.ok && contentType.includes('text/html')))) {
@@ -29,7 +32,7 @@ export async function saveResult(player, score, health, id) {
     saveLocalResult(result);
     return mode;
   }
-  const response = await request('./api/results', {
+  const response = await request('/api/results', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(result)

@@ -31,6 +31,19 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
   return createServer(async (req, res) => {
     try {
       const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (path.startsWith('/api/')) {
+        res.setHeader('Vary', 'Origin');
+        const allowedOrigin = process.env.PAGES_ORIGIN || 'https://alwaaa.github.io';
+        if (req.headers.origin === allowedOrigin) {
+          res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        }
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204);
+          return res.end();
+        }
+      }
       if (path === '/api/leaderboard' && req.method === 'GET') {
         return json(res, 200, rankResults(await store.list()).map(({ nickname, score, health }) => ({ nickname, score, health })));
       }

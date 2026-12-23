@@ -13,6 +13,85 @@
   width: 0;
   background: var(--red);
 }
+.reward {
+  margin-top: 20px;
+  padding: clamp(16px, 4vw, 36px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.reward h1 {
+  margin: 0 0 20px;
+  font-size: clamp(26px, 5vw, 42px);
+  letter-spacing: -.035em;
+}
+.reward-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.item-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 16px;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.item-card:hover:not(:disabled), .item-card:focus-visible {
+  border-color: var(--accent);
+}
+.item-card .item-icon { font-size: 30px; }
+.item-description, .inventory-bonuses {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.inventory {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.inventory h2 { margin: 0 0 6px; font-size: 14px; }
+.inventory-bonuses { margin: 6px 0 0; }
+.inventory-items {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inventory-items details { max-width: min(250px, 100%); }
+.inventory-items summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  cursor: pointer;
+  list-style: none;
+}
+.inventory-items summary::-webkit-details-marker { display: none; }
+.inventory-items summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.inventory-items details[open] summary { border-color: var(--accent); }
+.inventory-description { padding: 6px 2px; line-height: 1.4; font-size: 14px; }
+.inventory-description strong { display: block; }
+@media (max-width: 600px) {
+  .reward-choices { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .item-card { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 3px; padding: 12px; }
+  .item-card .item-icon { grid-row: span 2; align-self: center; }
+  .score .metric-value { font-size: clamp(16px, 4.6vw, 22px); }
+}
 .answer-row .quiet { min-height: 50px; }
 .dot.skipped { background: var(--muted); }
 .intro {

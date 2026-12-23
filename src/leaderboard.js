@@ -32,7 +32,7 @@ export function createLeaderboard({ showScreen }) {
         : 'Топ-100 результатов всех игроков.';
       entries.forEach((entry, index) => {
         const row = document.createElement('tr');
-        for (const value of [(page - 1) * PAGE_SIZE + index + 1, entry.nickname, new Intl.NumberFormat('ru-RU').format(entry.score), entry.health + ' / 100']) {
+        for (const value of [(page - 1) * PAGE_SIZE + index + 1, entry.nickname, new Intl.NumberFormat('ru-RU').format(entry.score), entry.health + ' HP']) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);

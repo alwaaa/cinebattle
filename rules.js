@@ -1,4 +1,28 @@
-export const RULES = Object.freeze({ rounds: 10, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000 });
+import { eligibleItems, ITEMS } from './src/items.js';
+import { itemModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
+
+export const RULES = Object.freeze({
+  rounds: 10, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
+  rewardEvery: 2, rewardChoices: 3
+});
+
+export function isRewardRound(completedRounds, totalRounds = RULES.rounds) {
+  return completedRounds < totalRounds && completedRounds % RULES.rewardEvery === 0;
+}
+
+export function rewardChoices(state) {
+  return shuffled(eligibleItems(state.health, state.maxHealth)).slice(0, RULES.rewardChoices);
+}
+
+export function maxRunHealth() {
+  const rewardCount = Math.ceil(RULES.rounds / RULES.rewardEvery);
+  return RULES.maxHealth + rewardCount * Math.max(...ITEMS.map(({ effects }) => effects.maxHealthAdd ?? 0));
+}
+
+export function roundDurationMs(inventory) {
+  const { timeAddMs, timeFactor } = itemModifiers(inventory);
+  return Math.max(1, (RULES.roundMs + timeAddMs) * timeFactor);
+}
 export function pointsForElapsed(elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs >= RULES.roundMs) return 0;
   if (elapsedMs <= 1500) return RULES.maxPoints;
@@ -15,13 +39,27 @@ export function matchesMovie(value, movie) {
     return clean === expected || clean === expected + ' ' + movie.year;
   });
 }
-export function resolveRound(state, correct, elapsedMs) {
-  const valid = correct && elapsedMs < RULES.roundMs;
-  const earned = valid ? pointsForElapsed(elapsedMs) : 0;
-  return { score: state.score + earned, health: valid ? state.health : Math.max(0, state.health - RULES.penalty), correct: state.correct + Number(valid), earned, valid };
+export function resolveRound(state, correct, elapsedMs, durationMs = RULES.roundMs) {
+  const valid = Boolean(correct && Number.isFinite(elapsedMs) && elapsedMs < durationMs);
+  if (!valid) return { ...skipRound(state), earned: 0, valid };
+  // Extra time keeps the existing minimum reward after the original time limit.
+  const baseScore = elapsedMs < RULES.roundMs ? pointsForElapsed(elapsedMs) : 1;
+  const { inventory } = state;
+  let earned = baseScore;
+  let next = state;
+  if (inventory) {
+    const mods = itemModifiers(inventory, state.health, elapsedMs);
+    const additiveHundredths = Math.round((mods.permanentScore + mods.streakScore) * 100);
+    earned = Math.round(baseScore * additiveHundredths *
+      mods.fastScore * mods.lowHealthScore * mods.otherScore / 100);
+    next = { ...state, inventory: recordCorrectAnswer(inventory) };
+  }
+  return { ...next, score: state.score + earned, correct: state.correct + 1, earned, valid };
 }
 export function skipRound(state) {
-  return { score: state.score, health: Math.max(0, state.health - RULES.penalty), correct: state.correct };
+  const mistake = state.inventory && recordMistake(state.inventory);
+  const health = mistake?.protected ? state.health : Math.max(0, state.health - RULES.penalty);
+  return mistake ? { ...state, health, inventory: mistake.inventory } : { ...state, health };
 }
 export function shuffled(list) {
   const copy = [...list];

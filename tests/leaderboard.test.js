@@ -27,7 +27,9 @@ test('ник и анонимность', () => {
 
 test('проверка результата и сортировка', () => {
   assert.throws(() => validateResult({ ...sample, score: -1 }));
-  assert.throws(() => validateResult({ ...sample, health: 81 }));
+  assert.throws(() => validateResult({ ...sample, health: 151 }));
+  assert.throws(() => validateResult({ ...sample, health: 10.5 }));
+  assert.equal(validateResult({ ...sample, health: 13 }).health, 13);
   assert.throws(() => validateResult({ ...sample, anonymous: 'true' }));
   assert.equal(validateResult({ ...sample, anonymous: true }).nickname, ANONYMOUS_NAME);
   const a = { ...sample, createdAt: '2026-01-01' };
@@ -45,6 +47,9 @@ test('API сохраняет результаты, не дублирует по�
   try {
     assert.equal((await fetch(base + '/')).status, 200);
     assert.equal((await fetch(base + '/src/leaderboard.css')).status, 200);
+    assert.equal((await fetch(base + '/src/items.js')).status, 200);
+    assert.equal((await fetch(base + '/src/inventory.js')).status, 200);
+    assert.equal((await fetch(base + '/src/item-ui.js')).status, 200);
     assert.equal((await fetch(base + '/server/index.js')).status, 404);
     assert.equal((await post(sample)).status, 201);
     const page = await (await fetch(base + '/api/leaderboard?page=1')).json();
@@ -52,9 +57,11 @@ test('API сохраняет результаты, не дублирует по�
     assert.equal((await fetch(base + '/api/leaderboard?page=0')).status, 400);
     assert.equal((await post(sample)).status, 201);
     assert.equal((await post({ ...sample, id: 'b'.repeat(32), anonymous: true, score: 14000 })).status, 201);
-    assert.equal((await post({ ...sample, score: 999999 })).status, 400);
+    assert.equal((await post({ ...sample, id: 'c'.repeat(32), score: 82500, health: 150 })).status, 201);
+    assert.equal((await post({ ...sample, score: 2 ** 31 })).status, 400);
     const entries = await (await fetch(base + '/api/leaderboard')).json();
     assert.deepEqual(entries, [
+      { nickname: 'Киноман', score: 82500, health: 150 },
       { nickname: ANONYMOUS_NAME, score: 14000, health: 80 },
       { nickname: 'Киноман', score: 12000, health: 80 }
     ]);

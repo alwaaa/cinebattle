@@ -22,16 +22,16 @@
                     <p class="eyebrow">Киновикторина</p>
                     <h1>Угадай фильм<br />по одному кадру.</h1>
                     <p class="lead">
-                        Десять фильмов. Пятнадцать секунд на каждый. Чем быстрее
+                        Десять фильмов. Базовое время — пятнадцать секунд на раунд. Чем быстрее
                         ответишь, тем больше очков получишь.
                     </p>
                     <div class="rules">
                         <div><strong>10</strong><span>раундов</span></div>
                         <div>
-                            <strong>15</strong><span>секунд на ответ</span>
+                            <strong>15</strong><span>секунд базового времени</span>
                         </div>
                         <div>
-                            <strong>50 000</strong><span>очков максимум</span>
+                            <strong>5</strong><span>выборов предметов</span>
                         </div>
                     </div>
                     <div class="home-actions">
@@ -173,56 +173,66 @@
                         <div class="metric-value" id="score">0</div>
                     </div>
                 </div>
-                <div class="timer-row">
-                    <div
-                        class="time-track"
-                        role="progressbar"
-                        aria-label="Оставшееся время"
-                        aria-valuemin="0"
-                        aria-valuemax="15"
-                        aria-valuenow="15"
-                        id="time-track"
-                    >
-                        <div class="time-fill" id="time-fill"></div>
+                <section id="inventory" class="inventory" aria-labelledby="inventory-title" hidden>
+                    <h2 id="inventory-title">Предметы</h2>
+                    <div class="inventory-items"></div>
+                    <p class="inventory-bonuses"></p>
+                </section>
+                <section id="reward" class="reward" aria-labelledby="reward-title" hidden>
+                    <h1 id="reward-title" tabindex="-1">Выбери предмет</h1>
+                    <div id="reward-choices" class="reward-choices"></div>
+                </section>
+                <div id="round-view" hidden>
+                    <div class="timer-row">
+                        <div
+                            class="time-track"
+                            role="progressbar"
+                            aria-label="Оставшееся время"
+                            aria-valuemin="0"
+                            aria-valuemax="15"
+                            aria-valuenow="15"
+                            id="time-track"
+                        >
+                            <div class="time-fill" id="time-fill"></div>
+                        </div>
+                        <div id="time" class="time">15.0 с</div>
                     </div>
-                    <div id="time" class="time">15.0 с</div>
+                    <div class="frame">
+                        <img id="frame" alt="Кадр из загадочного фильма" /><span
+                            id="frame-loading"
+                            hidden
+                            >Загружаем кадр…</span
+                        >
+                    </div>
+                    <div class="round-dots" id="dots" aria-label="Прогресс"></div>
+                    <form id="answer-form" class="answer">
+                        <label for="answer">Как называется этот фильм?</label>
+                        <div class="answer-row">
+                            <input
+                                id="answer"
+                                placeholder="Введите название фильма"
+                                autocomplete="off"
+                                spellcheck="false"
+                                maxlength="160"
+                                required
+                            /><button id="submit" class="primary" type="submit">
+                                Ответить</button
+                            ><button id="skip" class="quiet" type="button" disabled>
+                                Пропустить
+                            </button>
+                        </div>
+                        <div class="feedback" aria-live="polite" id="feedback">
+                            Нажми Enter, чтобы отправить ответ.
+                        </div>
+                    </form>
                 </div>
-                <div class="frame">
-                    <img id="frame" alt="Кадр из загадочного фильма" /><span
-                        id="frame-loading"
-                        hidden
-                        >Загружаем кадр…</span
-                    >
-                </div>
-                <div class="round-dots" id="dots" aria-label="Прогресс"></div>
-                <form id="answer-form" class="answer">
-                    <label for="answer">Как называется этот фильм?</label>
-                    <div class="answer-row">
-                        <input
-                            id="answer"
-                            placeholder="Введите название фильма"
-                            autocomplete="off"
-                            spellcheck="false"
-                            maxlength="160"
-                            required
-                        /><button id="submit" class="primary" type="submit">
-                            Ответить</button
-                        ><button id="skip" class="quiet" type="button" disabled>
-                            Пропустить
-                        </button>
-                    </div>
-                    <div class="feedback" aria-live="polite" id="feedback">
-                        Нажми Enter, чтобы отправить ответ.
-                    </div>
-                </form>
             </section>
             <section id="finish" class="finish" hidden>
                 <p class="eyebrow" id="end-label">Результат</p>
                 <h1 id="end-title">Игра завершена</h1>
                 <p class="lead" id="end-description"></p>
                 <div class="final-score">
-                    <span>Набранные очки</span><strong id="end-score">0</strong
-                    ><span>из 50 000</span>
+                    <span>Набранные очки</span><strong id="end-score">0</strong>
                 </div>
                 <div class="end-stats">
                     <div>
@@ -277,7 +287,7 @@
                 </div>
             </section>
             <footer>
-                <span>Cinebattle</span><span>До 5000 очков за ответ</span>
+                <span>Cinebattle</span>
             </footer>
         </main>
     </body>

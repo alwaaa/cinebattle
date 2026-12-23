@@ -1,5 +1,7 @@
 import { movies } from './movies.js';
-import { RULES, matchesMovie, resolveRound, skipRound, shuffled } from './rules.js';
+import { RULES, isRewardRound, matchesMovie, resolveRound, rewardChoices, roundDurationMs, skipRound, shuffled } from './rules.js';
+import { acquireItem, createInventory } from './src/inventory.js';
+import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { saveResult } from './src/results-api.js';
@@ -43,7 +45,8 @@ const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 const answerHint = 'Принимаются названия на русском и английском.';
 const frameTimeoutMs = 18000;
 const preparationTimeoutMs = 30000;
-let state, order, index, results, startedAt, raf, transition, session = 0, active = false;
+let state, order, index, results, startedAt, durationMs, raf, transition, session = 0;
+let phase = 'idle', reward, offeredRounds;
 let player, pendingResult;
 let healthAnimation;
 const cached = new Map();
@@ -109,30 +112,47 @@ function screen(name) {
   $('restart').hidden = name !== 'game';
 }
 function cancel() {
-  active = false;
+  phase = 'idle';
   cancelAnimationFrame(raf);
   clearTimeout(transition);
   healthAnimation?.cancel();
   healthAnimation = null;
+  reward = null;
+  offeredRounds = new Set();
+  $('reward').hidden = true;
+  $('reward-choices').replaceChildren();
+  $('round-view').hidden = true;
+  $('frame').removeAttribute('src');
+  setAnswerEnabled(false);
   session++;
+}
+function setAnswerEnabled(enabled) {
+  for (const id of ['answer', 'submit', 'skip']) $(id).disabled = !enabled;
+}
+function healthLabel() {
+  return state.health + ' / ' + state.maxHealth;
 }
 function showHealthLoss(previous, current) {
   healthAnimation?.cancel();
   const loss = $('health-loss');
   const amount = Math.max(0, previous - current);
   if (!amount || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  loss.style.left = current / RULES.maxHealth * 100 + '%';
+  loss.style.left = current / state.maxHealth * 100 + '%';
   healthAnimation = loss.animate([
-    { width: amount / RULES.maxHealth * 100 + '%' },
+    { width: amount / state.maxHealth * 100 + '%' },
     { width: '0%' }
   ], { duration: 850, delay: 250, easing: 'ease-in-out', fill: 'backwards' });
 }
 function hud() {
-  $('health-value').textContent = state.health + ' / 100';
-  $('health-fill').style.width = state.health + '%';
+  $('health-value').textContent = healthLabel();
+  $('health-fill').style.width = state.health / state.maxHealth * 100 + '%';
+  $('health-track').setAttribute('aria-valuemax', state.maxHealth);
   $('health-track').setAttribute('aria-valuenow', state.health);
   $('score').textContent = fmt(state.score);
   $('round-no').textContent = String(index + 1).padStart(2, '0');
+  renderInventory($('inventory'), state.inventory, state.health);
+}
+function paintDots() {
   $('dots').replaceChildren(...order.map((_, i) => {
     const dot = document.createElement('span');
     dot.className = 'dot ' + (results[i] ?? (i === index ? 'active' : ''));
@@ -142,21 +162,22 @@ function hud() {
 }
 function paintTime(remaining) {
   $('time').textContent = (Math.ceil(remaining / 100) / 10).toFixed(1) + ' с';
-  $('time-fill').style.width = remaining / RULES.roundMs * 100 + '%';
+  $('time-fill').style.width = remaining / durationMs * 100 + '%';
   $('time-fill').style.background = remaining <= 3000 ? 'var(--red)' : 'var(--accent)';
   $('time').style.color = remaining <= 3000 ? 'var(--red)' : 'var(--accent)';
-  $('time-track').setAttribute('aria-valuenow', (remaining / 1000).toFixed(1));
+  $('time-track').setAttribute('aria-valuenow', remaining / 1000);
 }
 function tick(now) {
-  if (!active) return;
-  const elapsed = now - startedAt;
-  paintTime(Math.max(0, RULES.roundMs - elapsed));
-  if (elapsed >= RULES.roundMs) settle(false, true, elapsed);
+  if (phase !== 'active') return;
+  const elapsed = Math.max(0, now - startedAt);
+  paintTime(Math.max(0, durationMs - elapsed));
+  if (elapsed >= durationMs) settle(false, elapsed);
   else raf = requestAnimationFrame(tick);
 }
 async function start() {
   enableAudio();
   cancel();
+  phase = 'loading';
   const token = session;
   $('play').disabled = true;
   $('again').disabled = true;
@@ -167,14 +188,15 @@ async function start() {
     const rounds = await prepareGame();
     if (token !== session) return;
     order = rounds;
-    state = { score: 0, health: RULES.maxHealth, correct: 0 };
+    state = { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
     index = 0;
     results = [];
     screen('game');
     $('load-status').textContent = answerHint;
-    nextRound();
+    openReward();
   } catch (error) {
     if (token !== session) return;
+    cancel();
     screen('start');
     $('load-status').textContent = 'Кадры не загрузились. Попробуй начать ещё раз.';
   } finally {
@@ -184,54 +206,91 @@ async function start() {
     $('finish-home').disabled = false;
   }
 }
+function openReward() {
+  if (offeredRounds.has(index)) return;
+  offeredRounds.add(index);
+  phase = 'reward';
+  const offer = rewardChoices(state);
+  reward = offer;
+  setAnswerEnabled(false);
+  $('round-view').hidden = true;
+  $('reward').hidden = false;
+  hud();
+  const choices = $('reward-choices');
+  renderReward(choices, offer, item => {
+    if (phase !== 'reward' || reward !== offer) return;
+    reward = null;
+    for (const card of choices.children) card.disabled = true;
+    const previousHealth = state.health;
+    state = acquireItem(state, item);
+    $('reward').hidden = true;
+    choices.replaceChildren();
+    nextRound();
+    showHealthLoss(previousHealth, state.health);
+  });
+  $('reward-title').focus();
+}
 function nextRound() {
   const token = session, movie = order[index];
-  active = false;
+  phase = 'presenting';
+  durationMs = roundDurationMs(state.inventory);
   hud();
-  paintTime(RULES.roundMs);
+  paintDots();
+  $('round-view').hidden = false;
+  $('time-track').setAttribute('aria-valuemax', durationMs / 1000);
+  paintTime(durationMs);
   $('feedback').className = 'feedback';
   $('feedback').textContent = 'Нажми Enter, чтобы отправить ответ.';
   $('answer').value = '';
-  $('answer').disabled = true;
-  $('submit').disabled = true;
-  $('skip').disabled = true;
   // Cached image has already loaded; allow it to render before starting the timer.
   const frame = $('frame');
   frame.src = movie.frame;
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (token !== session) return;
-    $('answer').disabled = false;
-    $('submit').disabled = false;
-    $('skip').disabled = false;
+    if (token !== session || phase !== 'presenting') return;
+    setAnswerEnabled(true);
     $('answer').focus({preventScroll:true});
     startedAt = performance.now();
-    active = true;
+    phase = 'active';
     raf = requestAnimationFrame(tick);
   }));
 }
-function settle(correct, timeout, elapsed) {
-  if (!active) return;
-  active = false;
+function settle(correct, elapsed, skipped = false) {
+  if (phase !== 'active') return;
+  phase = 'feedback';
   cancelAnimationFrame(raf);
-  $('answer').disabled = true;
-  $('submit').disabled = true;
-  $('skip').disabled = true;
-  const result = resolveRound(state, correct, elapsed);
-  playFeedback(result.valid);
+  setAnswerEnabled(false);
+  const timeout = elapsed >= durationMs;
+  skipped &&= !timeout;
   const previousHealth = state.health;
-  state = { score: result.score, health: result.health, correct: result.correct };
-  results[index] = result.valid ? 'good' : 'bad';
+  const result = skipped
+    ? { ...skipRound(state), valid: false, earned: 0 }
+    : resolveRound(state, correct, elapsed, durationMs);
+  const { valid, earned, ...nextState } = result;
+  state = nextState;
+  if (!skipped) playFeedback(valid);
+  results[index] = skipped ? 'skipped' : valid ? 'good' : 'bad';
   hud();
-  if (!result.valid) showHealthLoss(previousHealth, state.health);
-  paintTime(Math.max(0, RULES.roundMs - elapsed));
+  paintDots();
+  if (!valid) showHealthLoss(previousHealth, state.health);
+  paintTime(Math.max(0, durationMs - elapsed));
   $('feedback').className = 'feedback ' + results[index];
   const title = order[index].title + ' (' + order[index].year + ')';
-  $('feedback').textContent = result.valid ? 'Верно! ' + title + ' · +' + fmt(result.earned) + ' очков' : (timeout ? 'Время вышло!' : 'Неверно!') + ' ' + title + ' · −20 здоровья';
+  const damage = previousHealth - state.health;
+  const failureText = skipped ? 'Раунд пропущен.' : (timeout ? 'Время вышло! ' : 'Неверно! ') + title;
+  $('feedback').textContent = valid
+    ? 'Верно! ' + title + ' · +' + fmt(earned) + ' очков'
+    : failureText + (damage ? ' · −' + damage + ' здоровья' : ' · Второй дубль защитил от урона');
   const token = session;
   transition = setTimeout(() => {
-    if (token !== session) return;
-    if (!state.health || index + 1 >= order.length) end();
-    else { index++; nextRound(); }
+    if (token !== session || phase !== 'feedback') return;
+    const completed = index + 1;
+    if (state.health === 0 || completed >= order.length) {
+      end();
+    } else {
+      index = completed;
+      if (isRewardRound(completed, order.length)) openReward();
+      else nextRound();
+    }
   }, 1250);
 }
 async function persistResult() {
@@ -256,9 +315,9 @@ function end() {
   cancel();
   screen('finish');
   $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === order.length ? 'Идеальное прохождение!' : 'Все раунды пройдены';
-  $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все десять раундов.';
+  $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
   $('end-score').textContent = fmt(state.score);
-  $('end-health').textContent = state.health + ' / 100';
+  $('end-health').textContent = healthLabel();
   $('end-correct').textContent = state.correct + ' / ' + order.length;
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -268,28 +327,12 @@ function end() {
 }
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (!active || !$('answer').value.trim()) return;
+  if (phase !== 'active' || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
-  settle(matchesMovie($('answer').value, order[index]), elapsed >= RULES.roundMs, elapsed);
+  settle(matchesMovie($('answer').value, order[index]), elapsed);
 });
 $('skip').addEventListener('click', () => {
-  if (!active) return;
-  active = false;
-  cancelAnimationFrame(raf);
-  const previousHealth = state.health;
-  state = skipRound(state);
-  results[index] = 'skipped';
-  $('answer').disabled = true;
-  $('submit').disabled = true;
-  $('skip').disabled = true;
-  hud();
-  showHealthLoss(previousHealth, state.health);
-  const token = session;
-  transition = setTimeout(() => {
-    if (token !== session) return;
-    if (!state.health || index + 1 >= order.length) end();
-    else { index++; nextRound(); }
-  }, 1250);
+  if (phase === 'active') settle(false, performance.now() - startedAt, true);
 });
 const askPlayer = createPlayerDialog();
 async function play() {
@@ -308,6 +351,7 @@ $('finish-home').addEventListener('click', () => {
 });
 $('restart').addEventListener('click', () => {
   cancel();
+  state = null;
   screen('start');
   $('play').focus();
 });

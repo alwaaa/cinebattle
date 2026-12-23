@@ -61,6 +61,19 @@ async function prepareMovie(movie) {
   return null;
 }
 
+async function loadIntroArt() {
+  const slots = [...document.querySelectorAll('.intro-art img')];
+  const candidates = shuffled(movies);
+  for (const slot of slots) {
+    let movie = null;
+    while (!movie && candidates.length) movie = await prepareMovie(candidates.shift());
+    if (!movie) break;
+    slot.src = movie.frame;
+  }
+}
+
+loadIntroArt();
+
 async function prepareGame() {
   const candidates = shuffled(movies);
   const rounds = await Promise.all(candidates.splice(0, RULES.rounds).map(prepareMovie));

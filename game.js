@@ -1,6 +1,6 @@
 import { fetchMovies, prepareRounds } from './src/movie-catalog.js';
 import { RULES, isRewardRound, matchesMovie, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
-import { acquireItem, createInventory } from './src/inventory.js';
+import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
@@ -41,6 +41,7 @@ function playFeedback(correct) {
 }
 
 const $ = id => document.getElementById(id);
+const timerRow = $('time-row');
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 const answerHint = 'Принимаются названия на русском и английском.';
 const preparationTimeoutMs = 30000;
@@ -96,7 +97,9 @@ function hud() {
   $('health-track').setAttribute('aria-valuenow', state.health);
   $('score').textContent = fmt(state.score);
   $('round-no').textContent = String(index + 1).padStart(2, '0');
-  renderInventory($('inventory'), state.inventory, state.health);
+  const modifiers = itemModifiers(state.inventory, state.health);
+  $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
+  renderInventory($('inventory'), state.inventory, modifiers);
 }
 function paintDots() {
   $('dots').replaceChildren(...order.map((_, i) => {
@@ -109,8 +112,7 @@ function paintDots() {
 function paintTime(remaining) {
   $('time').textContent = (Math.ceil(remaining / 100) / 10).toFixed(1) + ' с';
   $('time-fill').style.width = remaining / durationMs * 100 + '%';
-  $('time-fill').style.background = remaining <= 3000 ? 'var(--red)' : 'var(--accent)';
-  $('time').style.color = remaining <= 3000 ? 'var(--red)' : 'var(--accent)';
+  timerRow.classList.toggle('is-urgent', remaining <= 3000);
   $('time-track').setAttribute('aria-valuenow', remaining / 1000);
 }
 function tick(now) {
@@ -130,6 +132,7 @@ async function start() {
   $('open-leaderboard').disabled = true;
   $('finish-home').disabled = true;
   try {
+    $('load-status').dataset.state = 'loading';
     $('load-status').textContent = 'Загружаем кадры…';
     const rounds = await prepareGame();
     if (token !== session) return;
@@ -138,12 +141,14 @@ async function start() {
     index = 0;
     results = [];
     screen('game');
+    delete $('load-status').dataset.state;
     $('load-status').textContent = answerHint;
     openReward();
   } catch (error) {
     if (token !== session) return;
     cancel();
     screen('start');
+    $('load-status').dataset.state = 'error';
     $('load-status').textContent = 'Каталог или кадры недоступны. Проверь подключение к серверу и попробуй ещё раз.';
   } finally {
     $('play').disabled = false;

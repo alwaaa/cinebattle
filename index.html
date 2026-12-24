@@ -2,152 +2,100 @@
 <html lang="ru">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#111317" />
-        <title>Cinebattle — угадай фильм</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+        <meta name="theme-color" content="#09070F" />
+        <title>CineBattle — угадай фильм</title>
+        <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23191020'/%3E%3Cpath fill='none' stroke='%23FF79C6' stroke-width='1.5' stroke-linejoin='round' d='M4 10h16v10H4V10Zm0 0L3 6l15-3 1 4L4 10Zm3-5 3 3m4-4 3 3M4 14h16m-12-4 3 4m4-4 3 4'/%3E%3C/svg%3E" />
         <link rel="stylesheet" href="styles.css" />
-        <link rel="stylesheet" href="src/leaderboard.css?v=2" />
+        <link rel="stylesheet" href="src/leaderboard.css" />
         <script type="module" src="game.js"></script>
     </head>
     <body>
+        <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <symbol id="icon-clapper" viewBox="0 0 24 24"><path d="M3 10h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Zm0 0L2 6l17-4 1 4L3 10Zm3-5 3 3m4-5 3 3M8 10l3 4m4-4 3 4M3 14h18"/></symbol>
+            <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7V5Z" fill="currentColor"/></symbol>
+            <symbol id="icon-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 2h8"/></symbol>
+            <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5.3 5.3 0 0 0-7.5 0L12 7l-1.3-1.4a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.9a5.3 5.3 0 0 0 0-7.5Z"/></symbol>
+            <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+            <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+        </svg>
         <main class="shell">
             <header class="top">
                 <div class="brand">
-                    <span class="mark" aria-hidden="true">▰</span> Cinebattle
+                    <svg class="icon mark" aria-hidden="true"><use href="#icon-clapper"/></svg>
+                    <span>Cine<b>Battle</b></span>
                 </div>
                 <button class="quiet" id="restart" hidden>Начать заново</button>
             </header>
             <section id="start" class="intro">
+                <div class="intro-art" aria-hidden="true">
+                    <svg class="reel-art" viewBox="0 0 356 385" fill="none">
+                        <g transform="rotate(-23 170 200)">
+                            <path class="art-face" d="M-65 325c107-96 214 63 332-18 50-35 42-83 111-100v47c-47 10-41 56-94 91-137 91-223-64-349 38Z"/>
+                            <path class="film-perfs" d="M-65 334c110-94 213 62 335-19 50-33 42-81 108-98m-443 156c123-101 212 56 346-35 50-34 46-80 97-94"/>
+                            <g transform="translate(128 188)">
+                                <circle r="102" class="art-shadow" cy="9" cx="4"/>
+                                <circle r="98" class="art-face"/><circle r="89" class="art-faint"/>
+                                <g class="reel-holes">
+                                    <circle cy="-56" r="20"/><circle cx="53" cy="-17" r="20"/>
+                                    <circle cx="33" cy="45" r="20"/><circle cx="-33" cy="45" r="20"/>
+                                    <circle cx="-53" cy="-17" r="20"/><circle r="11"/>
+                                </g>
+                                <circle r="21" class="art-faint"/>
+                            </g>
+                        </g>
+                        <path class="art-faint" d="M66 54v12m-6-6h12m197 51v14m-7-7h14m14 137h8M32 286h9"/>
+                    </svg>
+                    <svg class="popcorn-art" viewBox="0 0 342 405" fill="none">
+                        <g transform="rotate(-16 174 294)">
+                            <rect class="art-shadow" x="86" y="249" width="216" height="117" rx="12"/>
+                            <rect class="art-face" x="80" y="240" width="216" height="117" rx="12"/>
+                            <rect class="art-faint" x="90" y="250" width="196" height="97" rx="7"/>
+                            <path class="art-faint" d="M97 267h181m-181 6h181m-181 58h181m-181 7h181"/>
+                            <rect class="reel-holes" x="112" y="281" width="150" height="42" rx="6"/>
+                            <circle class="art-faint" cx="140" cy="302" r="13"/><circle class="art-faint" cx="234" cy="302" r="13"/>
+                            <path class="art-faint" d="M140 302h94"/>
+                        </g>
+                        <g transform="rotate(15 221 159)">
+                            <path class="kernels" d="M154 129c-13-8-12-27 4-31-1-18 20-25 31-13 0-22 26-30 39-12 15-12 36-2 34 15 16-8 35 4 32 21 15 5 21 16 15 27Z"/>
+                            <path class="kernel-lines" d="M161 104q8-11 20-5m5 21q7-14 20-10m4-24q10-2 15 8m16 18q3-14 16-15m10 24q9-10 20-7"/>
+                            <path class="popcorn-box" d="M153 129h151l-23 119H176Z"/>
+                            <path class="popcorn-stripes" d="M164 131h23l12 115h-17Zm54 0h24l-4 115h-18Zm55 0h22l-21 115h-17Z"/>
+                            <path class="kernel-lines" d="M154 140h147m-121 97h97"/>
+                        </g>
+                        <path class="art-faint" d="M110 101v14m-7-7h14m183 73v12m-6-6h12M67 183h8m215 207h10"/>
+                    </svg>
+                </div>
                 <div class="intro-body">
-                    <p class="eyebrow">Киновикторина</p>
-                    <h1>Угадай фильм<br />по одному кадру.</h1>
-                    <p class="lead">
-                        Десять фильмов. Базовое время — пятнадцать секунд на
-                        раунд. Чем быстрее ответишь, тем больше очков получишь.
-                    </p>
-                    <div class="rules">
-                        <div><strong>10</strong><span>раундов</span></div>
-                        <div>
-                            <strong>15</strong
-                            ><span>секунд базового времени</span>
-                        </div>
-                        <div>
-                            <strong>5</strong><span>выборов предметов</span>
-                        </div>
+                    <div class="hero-emblem">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-clapper"/></svg>
                     </div>
+                    <h1>CineBattle</h1>
+                    <p class="hero-subtitle">Угадывай фильмы по кадрам</p>
                     <div class="home-actions">
-                        <button id="play" class="primary">Играть</button>
+                        <button id="play" class="primary">
+                            <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Играть
+                        </button>
                         <button id="open-leaderboard" class="quiet">
-                            Лидерборд
+                            <svg class="icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Лидерборд
                         </button>
                     </div>
                     <p class="muted small" id="load-status" role="status">
                         Принимаются названия на русском и английском.
                     </p>
                 </div>
-                <div class="intro-visual" aria-hidden="true">
-                    <svg
-                        viewBox="0 0 360 340"
-                        fill="none"
-                        xmlns="http://www.w3.org/2000/svg"
-                    >
-                        <defs>
-                            <linearGradient
-                                id="board"
-                                x1="30"
-                                y1="110"
-                                x2="300"
-                                y2="310"
-                                gradientUnits="userSpaceOnUse"
-                            >
-                                <stop stop-color="#34373d" />
-                                <stop offset="1" stop-color="#17191d" />
-                            </linearGradient>
-                            <linearGradient
-                                id="gold"
-                                x1="30"
-                                y1="90"
-                                x2="300"
-                                y2="160"
-                                gradientUnits="userSpaceOnUse"
-                            >
-                                <stop stop-color="#ffe2a1" />
-                                <stop offset=".55" stop-color="#d7a24d" />
-                                <stop offset="1" stop-color="#8c642d" />
-                            </linearGradient>
-                            <pattern
-                                id="stripes"
-                                width="64"
-                                height="40"
-                                patternUnits="userSpaceOnUse"
-                            >
-                                <path
-                                    d="M0 40 30 0H60L30 40Z"
-                                    fill="url(#gold)"
-                                />
-                            </pattern>
-                        </defs>
-                        <g transform="rotate(-9 180 190)">
-                            <rect
-                                x="30"
-                                y="126"
-                                width="300"
-                                height="171"
-                                rx="9"
-                                fill="url(#board)"
-                                stroke="#4a4b50"
-                                stroke-width="2"
-                            />
-                            <rect
-                                x="30"
-                                y="126"
-                                width="300"
-                                height="35"
-                                rx="4"
-                                fill="url(#stripes)"
-                            />
-                            <path
-                                d="M48 192h264M48 225h264M48 257h264M143 192v33M234 225v32"
-                                stroke="#52545a"
-                                stroke-width="2"
-                            />
-                            <g transform="rotate(-14 34 119)">
-                                <rect
-                                    x="30"
-                                    y="83"
-                                    width="300"
-                                    height="36"
-                                    rx="5"
-                                    fill="#222429"
-                                    stroke="#66605a"
-                                    stroke-width="2"
-                                />
-                                <rect
-                                    x="32"
-                                    y="85"
-                                    width="296"
-                                    height="32"
-                                    rx="3"
-                                    fill="url(#stripes)"
-                                />
-                            </g>
-                            <circle
-                                cx="40"
-                                cy="126"
-                                r="8"
-                                fill="#b68b49"
-                                stroke="#e1b870"
-                                stroke-width="2"
-                            />
-                        </g>
-                    </svg>
+                <div class="rules">
+                    <div><strong>10</strong><span>раундов</span></div>
+                    <div><strong>15 с</strong><span>базовое время</span></div>
+                    <div><strong>5</strong><span>выборов предметов</span></div>
                 </div>
             </section>
             <section id="game" hidden>
                 <div class="hud">
                     <div class="metric health">
                         <div class="metric-label">
-                            Здоровье <span id="health-value">100 / 100</span>
+                            <div><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg> Здоровье</div>
+                            <span id="health-value">100 / 100</span>
                         </div>
                         <div
                             class="track"
@@ -162,7 +110,7 @@
                             <div id="health-fill" class="fill"></div>
                         </div>
                     </div>
-                    <div class="metric">
+                    <div class="metric round">
                         <div class="metric-label">Раунд</div>
                         <div class="metric-value">
                             <span id="round-no">01</span
@@ -172,6 +120,10 @@
                     <div class="metric score">
                         <div class="metric-label">Очки</div>
                         <div class="metric-value" id="score">0</div>
+                    </div>
+                    <div class="metric multiplier">
+                        <div class="metric-label">Базовый множитель</div>
+                        <div class="metric-value" id="multiplier">×1</div>
                     </div>
                 </div>
                 <section
@@ -190,11 +142,18 @@
                     aria-labelledby="reward-title"
                     hidden
                 >
-                    <h1 id="reward-title" tabindex="-1">Выбери предмет</h1>
+                    <h1 id="reward-title" tabindex="-1">Выберите предмет</h1>
                     <div id="reward-choices" class="reward-choices"></div>
                 </section>
                 <div id="round-view" hidden>
-                    <div class="timer-row">
+                    <div class="frame">
+                        <img id="frame" alt="Кадр из загадочного фильма" /><span
+                            id="frame-loading"
+                            hidden
+                            >Загружаем кадр…</span
+                        >
+                    </div>
+                    <div class="timer-row" id="time-row">
                         <div
                             class="time-track"
                             role="progressbar"
@@ -206,14 +165,7 @@
                         >
                             <div class="time-fill" id="time-fill"></div>
                         </div>
-                        <div id="time" class="time">15.0 с</div>
-                    </div>
-                    <div class="frame">
-                        <img id="frame" alt="Кадр из загадочного фильма" /><span
-                            id="frame-loading"
-                            hidden
-                            >Загружаем кадр…</span
-                        >
+                        <div class="time-display"><svg class="icon" aria-hidden="true"><use href="#icon-clock"/></svg> <span id="time" class="time">15.0 с</span></div>
                     </div>
                     <div
                         class="round-dots"
@@ -231,7 +183,7 @@
                                 maxlength="160"
                                 required
                             /><button id="submit" class="primary" type="submit">
-                                Ответить</button
+                                Ответить <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button
                             ><button
                                 id="skip"
                                 class="quiet"
@@ -307,7 +259,7 @@
                 </div>
             </section>
             <footer>
-                <span>Cinebattle</span>
+                <span>CineBattle</span>
             </footer>
         </main>
     </body>

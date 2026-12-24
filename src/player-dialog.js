@@ -9,7 +9,7 @@ export function createPlayerDialog() {
       <h2 id="player-dialog-title">Начать игру</h2>
       <p class="muted">Укажи ник для таблицы результатов.</p>
       <label for="player-name">Ник</label>
-      <input id="player-name" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname" placeholder="Твой ник">
+      <input id="player-name" class="text-input" maxlength="${MAX_NICKNAME_LENGTH}" autocomplete="nickname" placeholder="Твой ник">
       <label class="anonymous-option"><input type="checkbox" name="anonymous"> Анонимно</label>
       <p class="player-error" role="alert"></p>
       <div class="dialog-actions">

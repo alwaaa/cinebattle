@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { loadLocalEnv } from './env.js';
-import { catalogStats, importedIds, listCatalog, migrateCatalog, saveMovie } from './catalog-store.js';
+import { catalogStats, importedIds, existingMovieIds, listCatalog, migrateCatalog, saveMovie } from './catalog-store.js';
 import { createKinopoiskClient, importCatalog } from './kinopoisk.js';
 import { auditAnswers } from './answer-audit.js';
 
@@ -50,7 +50,8 @@ async function main() {
     } else if (command === 'import') {
       const api = createKinopoiskClient({ key: process.env.KINOPOISK_API_KEY, ...options });
       const ids = await importedIds(db);
-      const stats = await importCatalog({ api, ids, save: (movie, frames) => saveMovie(db, movie, frames, options.target), ...options });
+      const existingIds = await existingMovieIds(db);
+      const stats = await importCatalog({ api, ids, existingIds, save: (movie, frames) => saveMovie(db, movie, frames, options.target), ...options });
       console.log(JSON.stringify(stats, null, 2));
       if (stats.total < options.target || stats.errors) process.exitCode = 1;
     }

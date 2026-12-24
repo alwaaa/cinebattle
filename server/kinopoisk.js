@@ -104,7 +104,7 @@ export async function verifyFrame(url, fetcher = fetch) {
   } catch { return false; }
 }
 
-export async function importCatalog({ api, ids, save, verify = verifyFrame, target = 100,
+export async function importCatalog({ api, ids, existingIds = ids, save, verify = verifyFrame, target = 100,
   framesPerFilm = 5, fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6, maxPages = 20 }) {
   const initialRequests = api.requests;
   const stats = { requests: 0, found: 0, imported: 0, skipped: 0, frames: 0, errors: 0, reasons: {}, total: ids.size };
@@ -113,38 +113,49 @@ export async function importCatalog({ api, ids, save, verify = verifyFrame, targ
     stats.reasons[reason] = (stats.reasons[reason] ?? 0) + 1;
   };
   const seen = new Set();
+  // Start with the popular films across the requested years. If the API's
+  // result window is exhausted, search smaller, disjoint year ranges.
+  const ranges = [{ from: fromYear, to: toYear }];
   try {
-    for (let page = 1; page <= maxPages && ids.size < target; page++) {
-      const query = new URLSearchParams({ type: 'FILM', order: 'NUM_VOTE', yearFrom: fromYear,
-        yearTo: toYear, ratingFrom: minRating, ratingTo: 10, page });
-      const result = await api.get('/api/v2.2/films?' + query);
-      if (!Array.isArray(result?.items)) throw new ImportStop('Unexpected films response');
-      if (!result.items.length) break;
-      for (const film of result.items) {
-        if (ids.size >= target) break;
-        stats.found++;
-        const id = film.kinopoiskId;
-        if (ids.has(id) || seen.has(id)) { skip('already imported or seen'); continue; }
-        seen.add(id);
-        const movie = mapFilm(film, { fromYear, toYear, minRating });
-        if (!movie) { skip('film filters'); continue; }
-        const images = await api.get('/api/v2.2/films/' + id + '/images?type=STILL&page=1');
-        if (images !== null && !Array.isArray(images?.items)) throw new ImportStop('Unexpected images response');
-        const frames = [];
-        for (const frame of mapFrames(images?.items ?? [])) {
-          if (frames.length >= framesPerFilm) break;
-          if (await verify(frame.url)) frames.push(frame);
+    for (const range of ranges) {
+      if (ids.size >= target) break;
+      let foundCandidates = false;
+      for (let page = 1; page <= maxPages && ids.size < target; page++) {
+        const query = new URLSearchParams({ type: 'FILM', order: 'NUM_VOTE', yearFrom: range.from,
+          yearTo: range.to, ratingFrom: minRating, ratingTo: 10, page });
+        const result = await api.get('/api/v2.2/films?' + query);
+        if (!Array.isArray(result?.items)) throw new ImportStop('Unexpected films response');
+        if (!result.items.length) break;
+        foundCandidates = true;
+        for (const film of result.items) {
+          if (ids.size >= target) break;
+          stats.found++;
+          const id = film.kinopoiskId;
+          if (ids.has(id) || existingIds.has(id) || seen.has(id)) { skip('already imported or seen'); continue; }
+          const movie = mapFilm(film, { fromYear, toYear, minRating });
+          if (!movie) { seen.add(id); skip('film filters'); continue; }
+          if (movie.year < range.from || movie.year > range.to) { skip('film filters'); continue; }
+          seen.add(id);
+          const images = await api.get('/api/v2.2/films/' + id + '/images?type=STILL&page=1');
+          if (images !== null && !Array.isArray(images?.items)) throw new ImportStop('Unexpected images response');
+          const frames = [];
+          for (const frame of mapFrames(images?.items ?? [])) {
+            if (frames.length >= framesPerFilm) break;
+            if (await verify(frame.url)) frames.push(frame);
+          }
+          if (!frames.length) { skip('no reachable stills'); continue; }
+          const saved = await save(movie, frames);
+          for (const existing of saved.ids) ids.add(existing);
+          if (!saved.saved) { skip('already imported or target reached'); continue; }
+          stats.imported++;
+          stats.frames += frames.length;
         }
-        if (!frames.length) { skip('no reachable stills'); continue; }
-        const saved = await save(movie, frames);
-        for (const existing of saved.ids) ids.add(existing);
-        if (!saved.saved) { skip('already imported or target reached'); continue; }
-        stats.imported++;
-        stats.frames += frames.length;
+        if (Number.isInteger(result.totalPages) && page >= result.totalPages) break;
       }
-      if (Number.isInteger(result.totalPages) && page >= result.totalPages) break;
-      // The endpoint may cap search results despite returning a truncated totalPages.
-      // Keep probing later pages until the API returns an empty page or our configured cap.
+      if (ids.size < target && foundCandidates && range.from < range.to) {
+        const middle = Math.floor((range.from + range.to) / 2);
+        ranges.push({ from: range.from, to: middle }, { from: middle + 1, to: range.to });
+      }
     }
   } catch (error) {
     stats.errors++;

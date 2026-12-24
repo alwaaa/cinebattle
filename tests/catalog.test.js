@@ -86,6 +86,50 @@ test('request budget, HTTP quota, remaining quota and network retry', async () =
   assert.equal(offline.requests, 3);
 });
 
+test('exhausted candidate pages trigger narrower ranges without repeat frame requests', async () => {
+  const ids = new Set([1]), existingIds = new Set([1, 9]);
+  const ranges = [], imageRequests = [], saved = [];
+  const api = mockApi(async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith('/films')) {
+      const range = [parsed.searchParams.get('yearFrom'), parsed.searchParams.get('yearTo')].join('-');
+      ranges.push(range);
+      assert.equal(parsed.searchParams.get('page'), '1');
+      const items = {
+        '2000-2003': [film(1), film(9), film(2)],
+        '2000-2001': [film(1), film(2), { ...film(3), year: 2001 }],
+        '2002-2003': [{ ...film(4), year: 2002 }, { ...film(5), year: 2003 }]
+      }[range];
+      assert.ok(items, 'unexpected extra range');
+      return json({ totalPages: 1, items });
+    }
+    const id = Number(parsed.pathname.split('/')[4]);
+    imageRequests.push(id);
+    return json({ items: id === 2 ? [] : [still(id)] });
+  });
+  const stats = await importCatalog({ api, ids, existingIds, target: 3, fromYear: 2000, toYear: 2003,
+    verify: async () => true, save: async movie => {
+      saved.push(movie.kinopoiskId);
+      return { saved: true, ids: new Set([1, ...saved]) };
+    } });
+  assert.deepEqual(ranges, ['2000-2003', '2000-2001', '2002-2003']);
+  assert.deepEqual(imageRequests, [2, 3, 4]);
+  assert.deepEqual(saved, [3, 4]);
+  assert.equal(stats.imported, 2);
+  assert.equal(stats.total, 3);
+  assert.equal(stats.requests, 6);
+});
+
+test('fallback ranges share the original request budget', async () => {
+  const api = createKinopoiskClient({ key: 'test', budget: 2, intervalMs: 0,
+    fetcher: async () => json({ totalPages: 1, items: [film(1)] }) });
+  const stats = await importCatalog({ api, ids: new Set([1]), target: 2, fromYear: 2000, toYear: 2003,
+    save: async () => assert.fail('existing film must not be saved') });
+  assert.equal(stats.requests, 2);
+  assert.equal(stats.total, 1);
+  assert.match(stats.stopped, /budget exhausted/);
+});
+
 test('interruption leaves saved movies and allows resuming without repeat image requests', async () => {
   const records = new Set();
   const save = async movie => {
@@ -123,6 +167,19 @@ test('migration and write use catalog tables only, roll back on failure', async 
   assert.match(queries[0].sql, /UNIQUE \(movie_id, image_url\)/);
   await assert.rejects(saveMovie(db, mapFilm(film(1)), mapFrames([still(1)]), 100), /write failed/);
   assert.equal(queries.at(-1).sql, 'ROLLBACK');
+});
+
+test('an existing inactive movie is not overwritten or reactivated on conflict', async () => {
+  const queries = [];
+  const db = { query: async sql => {
+    queries.push(sql);
+    return { rows: [] };
+  } };
+  const result = await saveMovie(db, mapFilm(film(1)), mapFrames([still(1)]), 100);
+  assert.equal(result.saved, false);
+  assert.match(queries.find(sql => sql.includes('INSERT INTO movies')), /ON CONFLICT \(kinopoisk_id\) DO NOTHING/);
+  assert.ok(!queries.some(sql => sql.includes('INSERT INTO movie_frames')));
+  assert.equal(queries.at(-1), 'COMMIT');
 });
 
 test('catalog format, active film filtering and frontend endpoint', async () => {

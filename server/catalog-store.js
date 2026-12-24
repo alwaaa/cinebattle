@@ -36,6 +36,11 @@ export async function importedIds(db) {
   return new Set(rows.map(row => row.kinopoisk_id));
 }
 
+export async function existingMovieIds(db) {
+  const { rows } = await db.query('SELECT kinopoisk_id FROM movies');
+  return new Set(rows.map(row => row.kinopoisk_id));
+}
+
 export async function saveMovie(db, movie, frames, target) {
   if (!frames.length) throw new Error('Cannot save a film without frames');
   await db.query('BEGIN');
@@ -47,17 +52,19 @@ export async function saveMovie(db, movie, frames, target) {
       await db.query('COMMIT');
       return { saved: false, ids };
     }
-    const { rows: [{ id }] } = await db.query(`
+    const { rows: [inserted] } = await db.query(`
       INSERT INTO movies (kinopoisk_id, title_ru, title_original, title_en, aliases, year,
         rating_kinopoisk, rating_imdb, genres, active)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true)
-      ON CONFLICT (kinopoisk_id) DO UPDATE SET title_ru=EXCLUDED.title_ru,
-        title_original=EXCLUDED.title_original, title_en=EXCLUDED.title_en,
-        aliases=EXCLUDED.aliases, year=EXCLUDED.year, rating_kinopoisk=EXCLUDED.rating_kinopoisk,
-        rating_imdb=EXCLUDED.rating_imdb, genres=EXCLUDED.genres, imported_at=now(), active=true
+      ON CONFLICT (kinopoisk_id) DO NOTHING
       RETURNING id
     `, [movie.kinopoiskId, movie.title, movie.original, movie.english, movie.aliases,
       movie.year, movie.ratingKinopoisk, movie.ratingImdb, movie.genres]);
+    if (!inserted) {
+      await db.query('COMMIT');
+      return { saved: false, ids };
+    }
+    const { id } = inserted;
     for (const frame of frames) {
       await db.query(`
         INSERT INTO movie_frames (movie_id,image_url,preview_url,active) VALUES ($1,$2,$3,true)

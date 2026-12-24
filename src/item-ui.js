@@ -43,7 +43,12 @@ export function renderReward(container, choices, onChoose) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'item-card';
-    card.append(icon(item), label('strong', item.name), label('span', item.description, 'item-description'));
+    const description = label('span', '', 'item-description');
+    description.append(
+      label('span', 'Эффект', 'item-effect-label'),
+      label('span', item.description, 'item-effect-text'),
+    );
+    card.append(icon(item), label('strong', item.name), description);
     card.addEventListener('click', () => onChoose(item));
     return card;
   }));

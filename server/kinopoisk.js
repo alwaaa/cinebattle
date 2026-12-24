@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { movies as legacyMovies } from '../movies.js';
-import { normalize } from '../rules.js';
+import { normalize } from '../src/answer-validation.js';
 
 const BASE = 'https://kinopoiskapiunofficial.tech';
 export class ImportStop extends Error {}
@@ -61,8 +61,10 @@ export function mapFilm(film, { fromYear = 1980, toYear = new Date().getFullYear
       (rating(film.ratingKinopoisk) ?? 0) < minRating) return null;
   const names = [title, original, english].filter(Boolean);
   // Preserve custom aliases from the previous catalog for the matching film/year.
-  const legacy = legacyMovies.find(m => m.year === film.year &&
-    [m.title, ...m.aliases].some(alias => names.some(name => normalize(alias) === normalize(name))));
+  const normalizedNames = new Set(names.map(normalize));
+  const legacyMatches = legacyMovies.filter(m => m.year === film.year &&
+    [m.title, ...m.aliases].some(alias => normalizedNames.has(normalize(alias))));
+  const legacy = legacyMatches.length === 1 ? legacyMatches[0] : null;
   return {
     kinopoiskId: film.kinopoiskId, title, original, english, year: film.year,
     aliases: [...new Set([...names, ...(legacy?.aliases ?? [])])],

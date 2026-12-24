@@ -1,7 +1,8 @@
 import pg from 'pg';
 import { loadLocalEnv } from './env.js';
-import { catalogStats, importedIds, migrateCatalog, saveMovie } from './catalog-store.js';
+import { catalogStats, importedIds, listCatalog, migrateCatalog, saveMovie } from './catalog-store.js';
 import { createKinopoiskClient, importCatalog } from './kinopoisk.js';
+import { auditAnswers } from './answer-audit.js';
 
 function parseOptions(args) {
   const options = { target: 100, budget: 450, intervalMs: 250, framesPerFilm: 5,
@@ -25,7 +26,7 @@ function parseOptions(args) {
 async function main() {
   loadLocalEnv();
   const [command, ...args] = process.argv.slice(2);
-  if (!['migrate', 'import', 'stats'].includes(command)) throw new Error('Invalid catalog command');
+  if (!['migrate', 'import', 'stats', 'audit'].includes(command)) throw new Error('Invalid catalog command');
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL missing');
   if (command === 'import' && !process.env.KINOPOISK_API_KEY) throw new Error('KINOPOISK_API_KEY missing');
   const options = parseOptions(args);
@@ -33,6 +34,16 @@ async function main() {
   let db;
   try {
     db = await pool.connect();
+    if (command === 'audit') {
+      await db.query('BEGIN READ ONLY');
+      try {
+        const catalog = await listCatalog(db, { includeInactive: true });
+        console.log(JSON.stringify(auditAnswers(catalog), null, 2));
+      } finally {
+        await db.query('ROLLBACK');
+      }
+      return;
+    }
     if (command === 'migrate') {
       await migrateCatalog(db);
       console.log('Catalog migration complete');

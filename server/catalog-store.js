@@ -1,22 +1,31 @@
 import { readFile } from 'node:fs/promises';
+import { catalogAnswerAliases } from './catalog-answers.js';
 
 export async function migrateCatalog(db) {
   const sql = await readFile(new URL('./migrations/001-movie-catalog.sql', import.meta.url), 'utf8');
   await db.query(sql);
 }
 
-export async function listCatalog(db) {
+export async function listCatalog(db, { includeInactive = false } = {}) {
+  const joinFrames = includeInactive
+    ? 'LEFT JOIN movie_frames f ON m.id = f.movie_id AND f.active'
+    : 'JOIN movie_frames f ON m.id = f.movie_id WHERE m.active AND f.active';
   const { rows } = await db.query(`
-    SELECT m.id, m.title_ru AS title, m.year,
+    SELECT m.kinopoisk_id AS "kinopoiskId", m.title_ru AS title, m.year,
+      m.title_original AS original, m.title_en AS english,
       ARRAY(SELECT DISTINCT a FROM unnest(array_cat(m.aliases,
         ARRAY[m.title_ru, m.title_original, m.title_en])) AS a
         WHERE a IS NOT NULL AND length(trim(a)) > 0) AS aliases,
-      array_agg(f.image_url ORDER BY f.id) AS frames
-    FROM movies m JOIN movie_frames f ON m.id = f.movie_id
-    WHERE m.active AND f.active
+      COALESCE(array_agg(f.image_url ORDER BY f.id) FILTER (WHERE f.id IS NOT NULL), '{}') AS frames,
+      (m.active AND count(f.id) > 0) AS playable
+    FROM movies m ${joinFrames}
     GROUP BY m.id ORDER BY m.id
   `);
-  return rows.map(({ id, ...movie }) => movie);
+  return rows.map(({ kinopoiskId, title, original, english, year, aliases, frames, playable }) => ({
+    kinopoiskId, title, year, frames,
+    aliases: catalogAnswerAliases(kinopoiskId, aliases, [title, original, english].filter(Boolean)),
+    ...(includeInactive ? { playable } : {})
+  }));
 }
 
 export async function importedIds(db) {

@@ -1,5 +1,6 @@
 import { eligibleItems, ITEMS } from './src/items.js';
 import { itemModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
+export { normalize, matchesMovie } from './src/answer-validation.js';
 
 export const RULES = Object.freeze({
   rounds: 10, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
@@ -28,16 +29,6 @@ export function pointsForElapsed(elapsedMs) {
   if (elapsedMs <= 1500) return RULES.maxPoints;
   // 5000 points at 1.5 seconds elapsed; 1 at 14.85 seconds elapsed.
   return Math.max(1, Math.round(1 + 4999 * (14850 - elapsedMs) / 13350));
-}
-export function normalize(value) {
-  return String(value).normalize('NFKC').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-}
-export function matchesMovie(value, movie) {
-  const clean = normalize(value);
-  return !!clean && [movie.title, ...movie.aliases].some(alias => {
-    const expected = normalize(alias);
-    return clean === expected || clean === expected + ' ' + movie.year;
-  });
 }
 export function resolveRound(state, correct, elapsedMs, durationMs = RULES.roundMs) {
   const valid = Boolean(correct && Number.isFinite(elapsedMs) && elapsedMs < durationMs);

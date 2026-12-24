@@ -126,7 +126,7 @@ test('migration and write use catalog tables only, roll back on failure', async 
 });
 
 test('catalog format, active film filtering and frontend endpoint', async () => {
-  const movies = Array.from({ length: 11 }, (_, i) => ({ id: String(i), title: 'Film ' + i,
+  const movies = Array.from({ length: 11 }, (_, i) => ({ id: String(i), kinopoiskId: i + 1, title: 'Film ' + i,
     year: 2000, aliases: ['Original ' + i], frames: [still(i).imageUrl] }));
   const catalog = await listCatalog({ query: async sql => {
     assert.match(sql, /WHERE m.active AND f.active/);
@@ -134,6 +134,7 @@ test('catalog format, active film filtering and frontend endpoint', async () => 
   } });
   assert.equal(catalog.length, 11);
   assert.equal(catalog[0].id, undefined);
+  assert.equal(catalog[0].kinopoiskId, 1);
   let outage = false;
   const server = createAppServer({ catalog: async () => { if (outage) throw Error('db offline'); return catalog; } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -150,6 +151,17 @@ test('catalog format, active film filtering and frontend endpoint', async () => 
   } finally { await new Promise(resolve => server.close(resolve)); }
   assert.equal(apiBase(new URL('https://alwaaa.github.io/cinebattle/')), 'https://cinebattle.onrender.com');
   assert.equal(apiBase(new URL('http://127.0.0.1:5500')), 'http://127.0.0.1:8000');
+});
+
+test('the catalog applies maintained aliases to existing and freshly imported rows', async () => {
+  const old = { kinopoiskId: 328, title: 'Властелин колец: Братство кольца', year: 2001,
+    aliases: ['Властелин колец', 'Братство кольца'], frames: [still(328).imageUrl] };
+  const fresh = mapFilm({ ...film(430), nameRu: 'Шрэк', nameOriginal: 'Shrek', year: 2001 });
+  const [ring, shrek] = await listCatalog({ query: async () => ({ rows: [old, fresh] }) });
+  assert.ok(matchesMovie('Братство кольца', ring));
+  assert.ok(!matchesMovie('Властелин колец', ring));
+  assert.ok(matchesMovie('Шрек', shrek));
+  assert.ok(matchesMovie('Шрэк', shrek));
 });
 
 test('preview loads only selected frames and substitutes failed movies without duplicates', async () => {

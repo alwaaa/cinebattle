@@ -1,5 +1,6 @@
 import { fetchMovies, prepareRounds } from './src/movie-catalog.js';
-import { RULES, isRewardRound, matchesMovie, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
+import { RULES, isRewardRound, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
+import { createAnswerIndex } from './src/answer-validation.js';
 import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
@@ -51,7 +52,12 @@ let player, pendingResult;
 let healthAnimation;
 async function prepareGame() {
   const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
-  return prepareRounds(movies, AbortSignal.timeout(preparationTimeoutMs));
+  const answers = createAnswerIndex(movies);
+  const candidates = movies.map(movie => ({
+    ...movie,
+    acceptsAnswer: value => answers.matches(value, movie)
+  }));
+  return prepareRounds(candidates, AbortSignal.timeout(preparationTimeoutMs));
 }
 
 function screen(name) {
@@ -285,7 +291,7 @@ $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
   if (phase !== 'active' || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
-  settle(matchesMovie($('answer').value, order[index]), elapsed);
+  settle(order[index].acceptsAnswer($('answer').value), elapsed);
 });
 $('skip').addEventListener('click', () => {
   if (phase === 'active') settle(false, performance.now() - startedAt, true);

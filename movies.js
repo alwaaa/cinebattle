@@ -35,11 +35,8 @@ export const movies = [
         year: 2001,
         frames: ["lord-of-the-rings/scene-01.jpg"],
         aliases: [
-            "Властелин колец",
             "Братство кольца",
             "Властелин колец Братство кольца",
-            "The Lord of the Rings",
-            "Lord of the Rings",
             "The Lord of the Rings The Fellowship of the Ring",
             "Lord of the Rings The Fellowship of the Ring",
             "The Fellowship of the Ring",

@@ -7,15 +7,6 @@
 .player-dialog h2 { margin: 0 0 8px; font-size: 26px; }
 .player-dialog form > label:not(.anonymous-option) { display: block; margin: 20px 0 8px; font-weight: 650; }
 .player-dialog .text-input { width: 100%; }
-.player-dialog .text-input:focus {
-  border-color: var(--pink);
-  outline: 2px solid transparent;
-  outline-offset: 0;
-  box-shadow: inset 0 0 8px #ff79c619, 0 0 6px #ff79c65c, 0 0 18px #ff3d9130;
-}
-@media (forced-colors: active) {
-  .player-dialog .text-input:focus { outline-color: Highlight; }
-}
 .player-dialog .text-input:disabled { opacity: .5; }
 .anonymous-option { display: flex; gap: 10px; align-items: center; min-height: 44px; margin-top: 8px; cursor: pointer; }
 .anonymous-option input { width: 19px; height: 19px; accent-color: var(--accent); }

@@ -222,7 +222,7 @@ test('the catalog applies maintained aliases to existing and freshly imported ro
 });
 
 test('preview loads only selected frames and substitutes failed movies without duplicates', async () => {
-  const movies = Array.from({ length: 100 }, (_, i) => ({ title: 'Film ' + i, frames: [still(i).imageUrl] }));
+  const movies = Array.from({ length: 100 }, (_, i) => ({ kinopoiskId: i + 1, title: 'Film', frames: [still(i).imageUrl] }));
   let attempts = 0;
   const rounds = await prepareRounds(movies, new AbortController().signal, async url => {
     attempts++;
@@ -230,7 +230,26 @@ test('preview loads only selected frames and substitutes failed movies without d
     return { url };
   });
   assert.equal(rounds.length, 10);
-  assert.equal(new Set(rounds.map(m => m.title)).size, 10);
+  assert.equal(new Set(rounds.map(m => m.kinopoiskId)).size, 10);
   assert.equal(attempts, 11);
   await assert.rejects(prepareRounds(movies, new AbortController().signal, async () => { throw Error('bad image'); }), /Insufficient/);
+});
+
+test('rounds use one slot per film ID even when duplicate entries have different frames', async () => {
+  const movies = Array.from({ length: 10 }, (_, i) => ({
+    kinopoiskId: i + 1, title: 'Film', frames: [still(i).imageUrl]
+  }));
+  const duplicate = { ...movies[0], frames: [still('alternate').imageUrl] };
+  const signal = new AbortController().signal;
+  const load = async url => {
+    if (url === movies[0].frames[0]) throw new Error('bad image');
+    return { url };
+  };
+  await assert.rejects(prepareRounds([...movies.slice(0, 9), duplicate], signal, load), /Insufficient unique films/);
+  for (let game = 0; game < 2; game++) {
+    const rounds = await prepareRounds([...movies, duplicate], signal, load);
+    assert.equal(rounds.length, 10);
+    assert.equal(new Set(rounds.map(movie => movie.kinopoiskId)).size, 10);
+    assert.equal(rounds.find(movie => movie.kinopoiskId === 1).image.url, duplicate.frames[0]);
+  }
 });

@@ -39,7 +39,15 @@ export function loadFrame(url, signal) {
 }
 
 export async function prepareRounds(movies, signal, loader = loadFrame, count = RULES.rounds) {
-  const candidates = shuffled(movies);
+  const moviesById = new Map();
+  for (const movie of movies) {
+    const existing = moviesById.get(movie.kinopoiskId);
+    moviesById.set(movie.kinopoiskId, existing
+      ? { ...existing, frames: [...new Set([...existing.frames, ...movie.frames])] }
+      : movie);
+  }
+  if (moviesById.size < count) throw new Error('Insufficient unique films');
+  const candidates = shuffled(moviesById.values());
   const selected = candidates.splice(0, count);
   async function prepare(movie) {
     for (const url of shuffled(movie.frames)) {

@@ -1,13 +1,11 @@
 import { getLocalLeaderboard, saveLocalResult } from './local-results.js';
 import { paginateResults } from './leaderboard-pages.js';
+import { apiBase } from './api-base.js';
 
 let mode;
-const apiBase = window.location.hostname === 'alwaaa.github.io'
-  ? 'https://cinebattle.onrender.com'
-  : '.';
 
 function request(path, options) {
-  return fetch(apiBase + path, { ...options, signal: AbortSignal.timeout(30000) });
+  return fetch(apiBase(window.location) + path, { ...options, signal: AbortSignal.timeout(30000) });
 }
 
 async function loadLeaderboard(page = 1) {

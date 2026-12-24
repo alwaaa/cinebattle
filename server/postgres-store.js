@@ -2,8 +2,7 @@ import pg from 'pg';
 import { rankResults } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE } from '../src/leaderboard-pages.js';
 
-export function createPostgresStore(connectionString) {
-  const pool = new pg.Pool({ connectionString });
+export function createPostgresStore(connectionString, pool = new pg.Pool({ connectionString })) {
   let initialization;
   function initialize() {
     initialization ??= pool.query(`

@@ -7,6 +7,10 @@ import { createPostgresStore } from './postgres-store.js';
 import { validateResult } from './results.js';
 import { rankResults } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE, paginateResults } from '../src/leaderboard-pages.js';
+import pg from 'pg';
+import { listCatalog } from './catalog-store.js';
+import { loadLocalEnv } from './env.js';
+import { RULES } from '../rules.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -27,23 +31,35 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-export function createAppServer({ dataFile = resolve(root, 'data/results.json'), databaseUrl } = {}) {
-  const store = databaseUrl ? createPostgresStore(databaseUrl) : createResultStore(dataFile);
-  return createServer(async (req, res) => {
+export function createAppServer({ dataFile = resolve(root, 'data/results.json'), databaseUrl, catalog } = {}) {
+  const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 10000, query_timeout: 15000 }) : null;
+  const store = pool ? createPostgresStore(databaseUrl, pool) : createResultStore(dataFile);
+  const getCatalog = catalog ?? (pool ? () => listCatalog(pool) : null);
+  const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
       const path = decodeURIComponent(url.pathname);
       if (path.startsWith('/api/')) {
         res.setHeader('Vary', 'Origin');
         const allowedOrigin = process.env.PAGES_ORIGIN || 'https://alwaaa.github.io';
-        if (req.headers.origin === allowedOrigin) {
-          res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+        const localPreview = !process.env.RENDER && /^http:\/\/(localhost|127\.0\.0\.1):55\d\d$/.test(req.headers.origin ?? '');
+        if (req.headers.origin === allowedOrigin || localPreview) {
+          res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
           res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
         }
         if (req.method === 'OPTIONS') {
           res.writeHead(204);
           return res.end();
+        }
+      }
+      if (path === '/api/movies' && req.method === 'GET') {
+        try {
+          const movies = await getCatalog?.();
+          if (!movies || movies.length < RULES.rounds) return json(res, 503, { error: 'Catalog unavailable or insufficient films' });
+          return json(res, 200, movies);
+        } catch {
+          return json(res, 503, { error: 'Catalog unavailable' });
         }
       }
       if (path === '/api/leaderboard' && req.method === 'GET') {
@@ -80,14 +96,17 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
       res.writeHead(200, { 'Content-Type': types[extname(file)], 'X-Content-Type-Options': 'nosniff' });
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
-      console.error(error);
+      console.error('Server request failed:', error.code ?? error.name);
       if (!res.headersSent) json(res, 500, { error: 'Ошибка сервера.' });
       else res.end();
     }
   });
+  if (pool) server.once('close', () => { void pool.end(); });
+  return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  loadLocalEnv();
   if (process.env.RENDER && !process.env.DATABASE_URL) {
     throw new Error('Для общего лидерборда на Render требуется DATABASE_URL.');
   }

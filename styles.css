@@ -67,6 +67,11 @@ button:disabled { opacity: .52; cursor: default; }
   border-bottom: 1px solid var(--line);
 }
 .brand {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -76,6 +81,7 @@ button:disabled { opacity: .52; cursor: default; }
   text-transform: uppercase;
   letter-spacing: .06em;
 }
+.brand:focus-visible { outline: 2px solid var(--pink); outline-offset: 5px; }
 .brand b, .mark { color: var(--pink); }
 .mark { font-size: 25px; filter: drop-shadow(0 0 6px #ff3d9166); }
 

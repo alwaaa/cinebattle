@@ -327,9 +327,11 @@ $('finish-home').addEventListener('click', () => {
   screen('start');
   $('play').focus();
 });
-$('restart').addEventListener('click', () => {
+function goHome() {
   cancel();
   state = null;
   screen('start');
   $('play').focus();
-});
+}
+$('restart').addEventListener('click', goHome);
+$('brand-home').addEventListener('click', goHome);

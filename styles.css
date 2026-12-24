@@ -279,7 +279,7 @@ input::placeholder { color: var(--muted); }
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 54vh;
-  max-height: 54svh;
+  max-height: min(54svh, max(128px, calc(100svh - 325px)));
   background: #08060d;
   border: 1px solid #e85a9ca6;
   border-radius: var(--radius);
@@ -310,10 +310,35 @@ input::placeholder { color: var(--muted); }
 .answer label { display: block; margin-bottom: 8px; font-weight: 700; }
 .answer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 9px; }
 .answer input { width: 100%; min-width: 0; }
-.feedback { min-height: 24px; margin: 9px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.feedback.good { color: var(--green); }
-.feedback.bad { color: var(--red); }
-.feedback:is(.good, .bad) { animation: feedback-in var(--speed) ease-out; }
+.round-result {
+  z-index: 1;
+  place-self: start center;
+  width: min(620px, calc(100% - 16px));
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+.round-result:not(:empty) {
+  margin-block: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--violet);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  animation: feedback-in var(--speed) ease-out;
+}
+.round-result.good { color: var(--green); }
+.round-result.bad { color: var(--red); }
+.feedback-title {
+  display: block;
+  margin-block: 3px;
+  color: var(--text);
+  font-size: clamp(20px, 3.5vw, 32px);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 12px #a855f77a, 0 0 20px #ffaa3333;
+}
 @keyframes feedback-in { from { opacity: .65; } }
 
 .reward {
@@ -504,6 +529,12 @@ footer { margin: 24px 0 18px; padding-top: 13px; border-top: 1px solid var(--lin
   .metric { padding: 8px 10px; }
   .metric:nth-child(3) { border-left: 0; }
   .metric:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-height: 680px) {
+  #game { margin-top: 12px; }
+  #round-view { margin-top: 10px; }
+  .timer-row { margin-block: 6px; }
+  .round-dots { margin-bottom: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

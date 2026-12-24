@@ -201,8 +201,8 @@ function nextRound() {
   $('round-view').hidden = false;
   $('time-track').setAttribute('aria-valuemax', durationMs / 1000);
   paintTime(durationMs);
-  $('feedback').className = 'feedback';
-  $('feedback').textContent = 'Нажми Enter, чтобы отправить ответ.';
+  $('feedback').className = 'round-result';
+  $('feedback').replaceChildren();
   $('answer').value = '';
   // Present the already loaded image before starting the timer.
   const previous = $('frame');
@@ -237,13 +237,19 @@ function settle(correct, elapsed, skipped = false) {
   paintDots();
   if (!valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
-  $('feedback').className = 'feedback ' + results[index];
-  const title = order[index].title + ' (' + order[index].year + ')';
+  const feedback = $('feedback');
+  feedback.className = 'round-result ' + results[index];
+  const movie = order[index];
+  const title = document.createElement('strong');
+  title.className = 'feedback-title';
+  title.textContent = movie.title;
+  const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
   const damage = previousHealth - state.health;
-  const failureText = (skipped ? 'Раунд пропущен. ' : timeout ? 'Время вышло! ' : 'Неверно! ') + title;
-  $('feedback').textContent = valid
-    ? 'Верно! ' + title + ' · +' + fmt(earned) + ' очков'
-    : failureText + (damage ? ' · −' + damage + ' здоровья' : ' · Второй дубль защитил от урона');
+  const details = valid
+    ? '+' + fmt(earned) + ' очков'
+    : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
+  feedback.replaceChildren(status + ' ', title, ' (' + movie.year + ') · ' + details);
+  feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const token = session;
   transition = setTimeout(() => {
     if (token !== session || phase !== 'feedback') return;

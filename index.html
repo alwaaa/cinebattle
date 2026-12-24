@@ -170,12 +170,15 @@
                     <div id="reward-choices" class="reward-choices"></div>
                 </section>
                 <div id="round-view" hidden>
-                    <div class="frame">
-                        <img id="frame" alt="Кадр из загадочного фильма" /><span
-                            id="frame-loading"
-                            hidden
-                            >Загружаем кадр…</span
-                        >
+                    <div class="round-stage">
+                        <div class="frame">
+                            <img id="frame" alt="Кадр из загадочного фильма" /><span
+                                id="frame-loading"
+                                hidden
+                                >Загружаем кадр…</span
+                            >
+                        </div>
+                        <div class="round-result" role="status" id="feedback"></div>
                     </div>
                     <div class="timer-row" id="time-row">
                         <div
@@ -217,9 +220,6 @@
                             >
                                 Пропустить
                             </button>
-                        </div>
-                        <div class="feedback" aria-live="polite" id="feedback">
-                            Нажми Enter, чтобы отправить ответ.
                         </div>
                     </form>
                 </div>

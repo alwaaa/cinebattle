@@ -71,6 +71,56 @@ test('mock import reaches exactly 100 unique films, skips no-still and duplicate
   assert.equal(calls.length, 107);
 });
 
+test('malformed films, genres and stills are counted without interrupting the import', async () => {
+  const saved = [];
+  const api = mockApi(async url => {
+    if (url.includes('/films?')) return json({ totalPages: 1, items: [
+      null, 123, [], {}, film(2 ** 31), { ...film(2), nameRu: 'bad\0title' },
+      { ...film(3), year: '2000' }, { ...film(4), ratingKinopoisk: '8' },
+      { ...film(2), genres: [null, 1, {}, { genre: 3 }, { genre: 'драма' }] },
+      { ...film(3), genres: 'драма' }
+    ] });
+    if (url.includes('/3/images')) return json({ items: [null] });
+    return json({
+      items: [null, {}, false, { imageUrl: ['https://example.test/a.jpg'] },
+        { ...still(2), previewUrl: true }]
+    });
+  });
+  const stats = await importCatalog({
+    api, fromYear: 2000, toYear: 2000, ids: new Set(),
+    verify: async url => url === still(2).imageUrl,
+    save: async (movie, frames) => {
+      saved.push({ movie, frames });
+      return { saved: true, ids: new Set([movie.kinopoiskId]) };
+    }
+  });
+  assert.equal(stats.imported, 1);
+  assert.equal(stats.errors, 0);
+  assert.deepEqual(stats.reasons, { 'invalid film': 8, 'no reachable stills': 1 });
+  assert.deepEqual(stats.issues, {
+    'invalid genre': 4, 'invalid still': 5, 'invalid still preview': 1, 'invalid genres list': 1
+  });
+  assert.deepEqual(saved[0].movie.genres, ['драма']);
+  assert.deepEqual(saved[0].frames, [{ url: still(2).imageUrl, preview: null }]);
+});
+
+test('broken response envelopes are systemic errors, while a missing stills resource is skipped', async () => {
+  for (const [images, reason] of [[json(null), 'Unexpected Kinopoisk response'], [json({ items: {} }), 'Unexpected images response']]) {
+    const api = mockApi(async url => url.includes('/films?') ? json({ items: [film(1)] }) : images);
+    const stats = await importCatalog({ api, ids: new Set(), save: () => assert.fail() });
+    assert.equal(stats.errors, 1);
+    assert.equal(stats.skipped, 0);
+    assert.equal(stats.stopped, reason);
+  }
+  const api = mockApi(async url => url.includes('/films?')
+    ? json({ totalPages: 1, items: [film(1)] }) : json({}, 404));
+  const stats = await importCatalog({
+    api, fromYear: 2000, toYear: 2000, ids: new Set(), save: () => assert.fail()
+  });
+  assert.equal(stats.errors, 0);
+  assert.equal(stats.reasons['no reachable stills'], 1);
+});
+
 test('request budget, HTTP quota, remaining quota and network retry', async () => {
   const budget = createKinopoiskClient({ key: 'test', budget: 1, intervalMs: 0, fetcher: async () => json({}) });
   await budget.get('/test');

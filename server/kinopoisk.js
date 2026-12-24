@@ -32,8 +32,11 @@ export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fet
           if (value !== null && /^\d+$/.test(value)) remaining = Math.min(remaining, Number(value));
         }
         if (response.ok) {
-          try { return await response.json(); }
+          let data;
+          try { data = await response.json(); }
           catch { throw new ImportStop('Invalid Kinopoisk JSON response'); }
+          if (!object(data)) throw new ImportStop('Unexpected Kinopoisk response');
+          return data;
         }
         await response.body?.cancel().catch(() => {});
         if ([402, 429].includes(response.status)) throw new ImportStop('Kinopoisk quota or rate limit (HTTP ' + response.status + '); retry later');
@@ -48,15 +51,34 @@ export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fet
   };
 }
 
-const string = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const string = value => typeof value === 'string' && value.isWellFormed() &&
+  !value.includes('\0') && value.trim() ? value.trim() : null;
 const rating = value => typeof value === 'number' && value >= 0 && value <= 10 ? value : null;
 const excluded = new Set(['документальный', 'короткометражка', 'короткометражный', 'реальное тв', 'ток-шоу', 'концерт', 'новости']);
 
-export function mapFilm(film, { fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6 } = {}) {
+function validFilm(film) {
+  return object(film) && Number.isInteger(film.kinopoiskId) && film.kinopoiskId > 0 &&
+    film.kinopoiskId <= 2 ** 31 - 1 && string(film.type) && string(film.nameRu) &&
+    Number.isInteger(film.year) && film.year > 0 && film.year <= 2 ** 31 - 1 &&
+    (film.ratingKinopoisk == null || rating(film.ratingKinopoisk) !== null);
+}
+
+export function mapFilm(film, { fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6 } = {}, issue = () => {}) {
+  if (!validFilm(film)) return null;
+  return mapValidFilm(film, { fromYear, toYear, minRating }, issue);
+}
+
+function mapValidFilm(film, { fromYear, toYear, minRating }, issue) {
   const title = string(film.nameRu), original = string(film.nameOriginal), english = string(film.nameEn);
-  const genres = (Array.isArray(film.genres) ? film.genres : []).map(g => string(g.genre)).filter(Boolean);
-  if (!Number.isSafeInteger(film.kinopoiskId) || film.kinopoiskId <= 0 ||
-      film.type !== 'FILM' || !title || !Number.isInteger(film.year) ||
+  if (film.genres != null && !Array.isArray(film.genres)) issue('invalid genres list');
+  const genres = [];
+  for (const entry of Array.isArray(film.genres) ? film.genres : []) {
+    const genre = object(entry) && string(entry.genre);
+    if (genre) genres.push(genre);
+    else issue('invalid genre');
+  }
+  if (film.type !== 'FILM' ||
       film.year < fromYear || film.year > toYear || genres.some(g => excluded.has(g.toLowerCase())) ||
       (rating(film.ratingKinopoisk) ?? 0) < minRating) return null;
   const names = [title, original, english].filter(Boolean);
@@ -73,6 +95,7 @@ export function mapFilm(film, { fromYear = 1980, toYear = new Date().getFullYear
 }
 
 function httpsUrl(value) {
+  if (!string(value)) return null;
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password &&
@@ -80,13 +103,19 @@ function httpsUrl(value) {
   } catch { return null; }
 }
 
-export function mapFrames(items) {
+export function mapFrames(items, issue = () => {}) {
   const seen = new Set();
   return items.flatMap(item => {
-    const url = httpsUrl(item.imageUrl);
-    if (!url || seen.has(url)) return [];
+    const url = object(item) && httpsUrl(item.imageUrl);
+    if (!url) {
+      issue('invalid still');
+      return [];
+    }
+    if (seen.has(url)) return [];
     seen.add(url);
-    return [{ url, preview: httpsUrl(item.previewUrl) }];
+    const preview = httpsUrl(item.previewUrl);
+    if (item.previewUrl != null && !preview) issue('invalid still preview');
+    return [{ url, preview }];
   });
 }
 
@@ -107,11 +136,12 @@ export async function verifyFrame(url, fetcher = fetch) {
 export async function importCatalog({ api, ids, existingIds = ids, save, verify = verifyFrame, target = 100,
   framesPerFilm = 5, fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6, maxPages = 20 }) {
   const initialRequests = api.requests;
-  const stats = { requests: 0, found: 0, imported: 0, skipped: 0, frames: 0, errors: 0, reasons: {}, total: ids.size };
+  const stats = { requests: 0, found: 0, imported: 0, skipped: 0, frames: 0, errors: 0, reasons: {}, issues: {}, total: ids.size };
   const skip = reason => {
     stats.skipped++;
     stats.reasons[reason] = (stats.reasons[reason] ?? 0) + 1;
   };
+  const issue = reason => { stats.issues[reason] = (stats.issues[reason] ?? 0) + 1; };
   const seen = new Set();
   // Start with the popular films across the requested years. If the API's
   // result window is exhausted, search smaller, disjoint year ranges.
@@ -130,16 +160,17 @@ export async function importCatalog({ api, ids, existingIds = ids, save, verify 
         for (const film of result.items) {
           if (ids.size >= target) break;
           stats.found++;
+          if (!validFilm(film)) { skip('invalid film'); continue; }
           const id = film.kinopoiskId;
           if (ids.has(id) || existingIds.has(id) || seen.has(id)) { skip('already imported or seen'); continue; }
-          const movie = mapFilm(film, { fromYear, toYear, minRating });
+          const movie = mapValidFilm(film, { fromYear, toYear, minRating }, issue);
           if (!movie) { seen.add(id); skip('film filters'); continue; }
           if (movie.year < range.from || movie.year > range.to) { skip('film filters'); continue; }
           seen.add(id);
           const images = await api.get('/api/v2.2/films/' + id + '/images?type=STILL&page=1');
           if (images !== null && !Array.isArray(images?.items)) throw new ImportStop('Unexpected images response');
           const frames = [];
-          for (const frame of mapFrames(images?.items ?? [])) {
+          for (const frame of mapFrames(images?.items ?? [], issue)) {
             if (frames.length >= framesPerFilm) break;
             if (await verify(frame.url)) frames.push(frame);
           }

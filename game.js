@@ -5,7 +5,7 @@ import { acquireItem, createInventory, itemModifiers } from './src/inventory.js'
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
-import { saveResult } from './src/results-api.js';
+import { createResultQueue } from './src/results-api.js';
 
 let audio;
 
@@ -48,7 +48,7 @@ const answerHint = 'Принимаются названия на русском 
 const preparationTimeoutMs = 30000;
 let state, order, index, results, startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, offeredRounds;
-let player, pendingResult;
+let player, finishedResultId;
 let healthAnimation;
 async function prepareGame() {
   const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
@@ -231,6 +231,9 @@ function settle(correct, elapsed, skipped = false) {
     : resolveRound(state, correct, elapsed, durationMs);
   const { valid, earned, ...nextState } = result;
   state = nextState;
+  const completed = index + 1;
+  const finished = state.health === 0 || completed >= order.length;
+  if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
   results[index] = skipped ? 'skipped' : valid ? 'good' : 'bad';
   hud();
@@ -253,8 +256,7 @@ function settle(correct, elapsed, skipped = false) {
   const token = session;
   transition = setTimeout(() => {
     if (token !== session || phase !== 'feedback') return;
-    const completed = index + 1;
-    if (state.health === 0 || completed >= order.length) {
+    if (finished) {
       end();
     } else {
       index = completed;
@@ -263,23 +265,27 @@ function settle(correct, elapsed, skipped = false) {
     }
   }, 1250);
 }
-async function persistResult() {
-  if (!pendingResult) return;
-  const result = pendingResult;
-  $('save-status').textContent = 'Сохраняем результат…';
-  $('retry-save').hidden = true;
-  try {
-    const mode = await saveResult(result.player, result.score, result.health, result.id);
-    if (pendingResult !== result) return;
-    pendingResult = null;
-    $('save-status').textContent = mode === 'local'
-      ? 'Результат сохранён в этом браузере.'
-      : 'Результат сохранён в лидерборде.';
-  } catch {
-    if (pendingResult !== result) return;
-    $('save-status').textContent = 'Не удалось сохранить результат.';
-    $('retry-save').hidden = false;
+const resultQueue = createResultQueue({
+  onStatus({ id, status, durable }) {
+    if (id !== finishedResultId) return;
+    const messages = {
+      sending: 'Сохраняем результат…',
+      saved: 'Результат сохранён в лидерборде.',
+      local: 'Результат сохранён в этом браузере.',
+      rejected: 'Сервер отклонил результат как некорректный.',
+      queued: durable
+        ? 'Результат сохранён в браузере и ждёт отправки.'
+        : 'Хранилище браузера недоступно. Результат ждёт отправки, пока страница открыта.'
+    };
+    $('save-status').textContent = messages[status];
+    $('retry-save').hidden = status !== 'queued';
   }
+});
+function queueFinishedResult() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  finishedResultId = id;
+  resultQueue.add({ ...player, score: state.score, health: state.health, id });
 }
 function end() {
   cancel();
@@ -289,10 +295,6 @@ function end() {
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = healthLabel();
   $('end-correct').textContent = state.correct + ' / ' + order.length;
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  pendingResult = { player, score: state.score, health: state.health, id };
-  void persistResult();
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {
@@ -322,7 +324,8 @@ $('rules-home').addEventListener('click', () => {
 });
 $('play').addEventListener('click', play);
 $('again').addEventListener('click', play);
-$('retry-save').addEventListener('click', persistResult);
+$('retry-save').addEventListener('click', () => { void resultQueue.resume(); });
+window.addEventListener('online', () => { void resultQueue.resume(); });
 $('finish-home').addEventListener('click', () => {
   screen('start');
   $('play').focus();
@@ -335,3 +338,4 @@ function goHome() {
 }
 $('restart').addEventListener('click', goHome);
 $('brand-home').addEventListener('click', goHome);
+void resultQueue.resume();

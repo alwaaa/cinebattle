@@ -2,7 +2,21 @@ import pg from 'pg';
 import { rankResults } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE } from '../src/leaderboard-pages.js';
 
-export function createPostgresStore(connectionString, pool = new pg.Pool({ connectionString })) {
+export function createPostgresPool(connectionString) {
+  return new pg.Pool({
+    connectionString, connectionTimeoutMillis: 10000, statement_timeout: 12000, query_timeout: 15000
+  });
+}
+
+export function logDatabaseError(context, error) {
+  const code = error?.code;
+  const safeCode = typeof code === 'string' && /^(?:[0-9A-Z]{5}|E[A-Z]{2,19})$/.test(code);
+  console.error(context, safeCode ? code : 'UNKNOWN');
+}
+
+export function createPostgresStore(connectionString, pool = createPostgresPool(connectionString)) {
+  // pg removes the failed idle client. The next request can acquire a new one.
+  pool.on('error', error => logDatabaseError('PostgreSQL idle connection failed:', error));
   let initialization;
   function initialize() {
     initialization ??= pool.query(`

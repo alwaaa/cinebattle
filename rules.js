@@ -1,5 +1,5 @@
 import { eligibleItems, ITEMS } from './src/items.js';
-import { itemModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
+import { acquireItem, createInventory, itemModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
 export { normalize, matchesMovie } from './src/answer-validation.js';
 
 export const RULES = Object.freeze({
@@ -18,6 +18,26 @@ export function rewardChoices(state) {
 export function maxRunHealth() {
   const rewardCount = Math.ceil(RULES.rounds / RULES.rewardEvery);
   return RULES.maxHealth + rewardCount * Math.max(...ITEMS.map(({ effects }) => effects.maxHealthAdd ?? 0));
+}
+
+export function maxRunScore() {
+  const scoringItems = ITEMS.filter(({ effects }) => effects.scoreAdd || effects.scorePercent ||
+    effects.fastScore || effects.lowHealthScore || effects.streakScoreHundredths);
+
+  function bestFrom(round, state) {
+    if (round === RULES.rounds) return state.score;
+    const playPair = next => {
+      const end = Math.min(round + RULES.rewardEvery, RULES.rounds);
+      for (let i = round; i < end; i++) next = resolveRound(next, true, 0);
+      return bestFrom(end, next);
+    };
+    // At 0 ms all speed bonuses apply. Scoring as if HP were always zero
+    // includes every low-HP bonus, and correct answers never reset the streak.
+    // Replacing a non-scoring pick with a scoring pick can only raise this bound.
+    return Math.max(...scoringItems.map(item => playPair(acquireItem(state, item))));
+  }
+
+  return bestFrom(0, { score: 0, correct: 0, health: 0, maxHealth: RULES.maxHealth, inventory: createInventory() });
 }
 
 export function roundDurationMs(inventory) {

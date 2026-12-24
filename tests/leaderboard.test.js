@@ -8,6 +8,9 @@ import { validateResult } from '../server/results.js';
 import { rankResults } from '../src/rank-results.js';
 import { paginateResults } from '../src/leaderboard-pages.js';
 import { createAppServer } from '../server/index.js';
+import { maxRunScore, resolveRound } from '../rules.js';
+import { ITEMS } from '../src/items.js';
+import { acquireItem, createInventory } from '../src/inventory.js';
 
 const sample = { nickname: 'Киноман', anonymous: false, score: 12000, health: 80, id: 'a'.repeat(32) };
 
@@ -36,6 +39,31 @@ test('проверка результата и сортировка', () => {
   const b = { ...a, health: 100 };
   const c = { ...a, score: 14000 };
   assert.deepEqual(rankResults([a, b, c]), [c, b, a]);
+});
+
+test('граница очков учитывает пять наград, стаки и сильные сочетания предметов', () => {
+  const maxScore = maxRunScore();
+  assert.equal(maxScore, 455000);
+  assert.equal(validateResult({ ...sample, score: maxScore, health: 0 }).score, maxScore);
+  assert.throws(() => validateResult({ ...sample, score: maxScore + 1 }));
+
+  let state = { health: 100, maxHealth: 100, score: 0, correct: 0, inventory: createInventory() };
+  for (const id of ['devils_deal', 'devils_deal', 'devils_deal', 'devils_deal', 'adrenaline']) {
+    state = acquireItem(state, ITEMS.find(item => item.id === id));
+    state = resolveRound(resolveRound(state, true, 0), true, 0);
+  }
+  assert.equal(state.health, 7);
+  assert.equal(state.score, 330000);
+  assert.equal(validateResult({ ...sample, score: state.score, health: state.health }).score, state.score);
+});
+
+test('проверка типов, корректности Unicode и точного формата идентификатора', () => {
+  for (const patch of [
+    { nickname: {} }, { nickname: '\ud800' }, { nickname: 'a\u0000' }, { nickname: 'a'.repeat(25) },
+    { nickname: 42, anonymous: true }, { score: 1.5 }, { score: '100' }, { health: -1 }, { health: null },
+    { id: sample.id + '\n' }, { id: sample.id.toUpperCase() }, { id: 'x'.repeat(32) }, { id: 1 }
+  ]) assert.throws(() => validateResult({ ...sample, ...patch }));
+  assert.equal(validateResult({ ...sample, nickname: '  Кино  фан 🎬  ' }).nickname, 'Кино фан 🎬');
 });
 
 test('API сохраняет результаты, не дублирует повтор и отдаёт статические файлы', async () => {

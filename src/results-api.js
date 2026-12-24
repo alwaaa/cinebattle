@@ -1,4 +1,4 @@
-import { getLocalLeaderboard, saveLocalResult } from './local-results.js';
+import { createPendingResults, getLocalLeaderboard, saveLocalResult } from './local-results.js';
 import { paginateResults } from './leaderboard-pages.js';
 import { apiBase } from './api-base.js';
 
@@ -12,7 +12,7 @@ async function loadLeaderboard(page = 1) {
   if (mode === 'local') return { ...paginateResults(getLocalLeaderboard(), page), mode };
   const response = await request('/api/leaderboard?page=' + page);
   const contentType = response.headers.get('Content-Type') ?? '';
-  if (mode === undefined && (response.status === 404 || response.status === 405 ||
+  if (mode === undefined && apiBase(window.location) === '.' && (response.status === 404 || response.status === 405 ||
       (response.ok && contentType.includes('text/html')))) {
     mode = 'local';
     return { ...paginateResults(getLocalLeaderboard(), page), mode };
@@ -30,20 +30,108 @@ async function loadLeaderboard(page = 1) {
   return { ...result, mode };
 }
 
-export async function saveResult(player, score, health, id) {
-  if (mode === undefined) await loadLeaderboard();
-  const result = { ...player, score, health, id };
-  if (mode === 'local') {
-    saveLocalResult(result);
-    return mode;
+function retryAfterMs(value) {
+  if (!value) return 0;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : 0;
+}
+
+async function sendResult(result) {
+  if (mode !== 'local') {
+    const response = await request('/api/results', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(result)
+    });
+    const html = response.headers.get('Content-Type')?.includes('text/html');
+    if (response.ok && !html && (await response.json())?.saved === true) {
+      mode = 'server';
+      return { status: 'saved' };
+    }
+    if ([400, 422].includes(response.status) && !html) {
+      const error = await response.json().catch(() => null);
+      if (error?.code === 'INVALID_RESULT' || error?.error === 'Некорректный результат.') return { status: 'rejected' };
+    }
+    if (mode === undefined && apiBase(window.location) === '.' &&
+        ([404, 405].includes(response.status) || (response.ok && html))) await loadLeaderboard();
+    if (mode !== 'local') return { status: 'retry', delay: retryAfterMs(response.headers.get('Retry-After')) };
   }
-  const response = await request('/api/results', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(result)
-  });
-  if (!response.ok || !(await response.json()).saved) throw new Error('Не удалось сохранить результат.');
-  return mode;
+  saveLocalResult(result);
+  return { status: 'local' };
+}
+
+export function createResultQueue({
+  pending = createPendingResults(), send = sendResult, onStatus = () => {},
+  online = () => globalThis.navigator?.onLine !== false, retryDelays = [3000, 10000],
+  now = () => Date.now()
+} = {}) {
+  let running = false, addedDuringSend = false, retries = 0, timer, blockedUntil = 0;
+
+  function report({ result, durable }, status) {
+    onStatus({ id: result.id, durable, status });
+  }
+
+  function schedule(delay) {
+    // Keep longer server cooldowns in memory without overflowing browser timers.
+    if (delay > 2147483647 || timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      void flush();
+    }, delay);
+  }
+
+  async function flush() {
+    if (running) return;
+    if (!online()) return;
+    const wait = blockedUntil - now();
+    if (wait > 0) {
+      schedule(wait);
+      return;
+    }
+    clearTimeout(timer);
+    timer = undefined;
+    running = true;
+    try {
+      do {
+        addedDuringSend = false;
+        for (const entry of pending.list()) {
+          report(entry, 'sending');
+          let outcome;
+          try { outcome = await send(entry.result); }
+          catch { outcome = { status: 'retry' }; }
+          if (outcome.status === 'retry') {
+            for (const waiting of pending.list()) report(waiting, 'queued');
+            const delay = Math.max(outcome.delay ?? 0, retryDelays[retries] ?? 0);
+            blockedUntil = now() + delay;
+            if (online() && retries < retryDelays.length) {
+              retries++;
+              schedule(delay);
+            }
+            return;
+          }
+          pending.settle(entry.result, outcome.status === 'rejected');
+          report(entry, outcome.status);
+        }
+      } while (addedDuringSend);
+      retries = 0;
+    } finally {
+      running = false;
+    }
+  }
+
+  return {
+    add(result) {
+      const durable = pending.add(result);
+      report({ result, durable }, 'queued');
+      addedDuringSend = true;
+      retries = 0;
+      void flush();
+    },
+    resume() {
+      retries = 0;
+      return flush();
+    }
+  };
 }
 
 export { loadLeaderboard as getLeaderboard };

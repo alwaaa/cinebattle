@@ -3,14 +3,14 @@ import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createResultStore } from './store.js';
-import { createPostgresStore } from './postgres-store.js';
+import { createPostgresPool, createPostgresStore, logDatabaseError } from './postgres-store.js';
 import { validateResult } from './results.js';
 import { rankResults } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE, paginateResults } from '../src/leaderboard-pages.js';
-import pg from 'pg';
 import { listCatalog } from './catalog-store.js';
 import { loadLocalEnv } from './env.js';
 import { RULES } from '../rules.js';
+import { createRateLimiter } from './rate-limit.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -31,10 +31,13 @@ async function readJson(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-export function createAppServer({ dataFile = resolve(root, 'data/results.json'), databaseUrl, catalog } = {}) {
-  const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 10000, query_timeout: 15000 }) : null;
+export function createAppServer({
+  dataFile = resolve(root, 'data/results.json'), databaseUrl, catalog, rateLimit,
+  pool = databaseUrl ? createPostgresPool(databaseUrl) : null
+} = {}) {
   const store = pool ? createPostgresStore(databaseUrl, pool) : createResultStore(dataFile);
   const getCatalog = catalog ?? (pool ? () => listCatalog(pool) : null);
+  const limiter = createRateLimiter(rateLimit);
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -47,6 +50,12 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
           res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
           res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+          res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+        }
+        const retryAfter = limiter.retryAfter(req, path);
+        if (retryAfter) {
+          res.setHeader('Retry-After', retryAfter);
+          return json(res, 429, { error: 'Слишком много запросов. Попробуй позже.' });
         }
         if (req.method === 'OPTIONS') {
           res.writeHead(204);
@@ -58,7 +67,8 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
           const movies = await getCatalog?.();
           if (!movies || movies.length < RULES.rounds) return json(res, 503, { error: 'Catalog unavailable or insufficient films' });
           return json(res, 200, movies);
-        } catch {
+        } catch (error) {
+          logDatabaseError('Catalog query failed:', error);
           return json(res, 503, { error: 'Catalog unavailable' });
         }
       }
@@ -80,7 +90,7 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
       if (path === '/api/results' && req.method === 'POST') {
         let result;
         try { result = validateResult(await readJson(req)); }
-        catch { return json(res, 400, { error: 'Некорректный результат.' }); }
+        catch { return json(res, 400, { code: 'INVALID_RESULT', error: 'Некорректный результат.' }); }
         await store.add(result);
         return json(res, 201, { saved: true });
       }
@@ -96,12 +106,15 @@ export function createAppServer({ dataFile = resolve(root, 'data/results.json'),
       res.writeHead(200, { 'Content-Type': types[extname(file)], 'X-Content-Type-Options': 'nosniff' });
       res.end(req.method === 'HEAD' ? undefined : content);
     } catch (error) {
-      console.error('Server request failed:', error.code ?? error.name);
+      logDatabaseError('Server request failed:', error);
       if (!res.headersSent) json(res, 500, { error: 'Ошибка сервера.' });
       else res.end();
     }
   });
-  if (pool) server.once('close', () => { void pool.end(); });
+  server.once('close', () => {
+    limiter.close();
+    if (pool) void store.close().catch(error => logDatabaseError('PostgreSQL pool shutdown failed:', error));
+  });
   return server;
 }
 

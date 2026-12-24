@@ -27,6 +27,33 @@
 .leaderboard { max-width: 820px; margin: clamp(24px, 6vh, 50px) auto 0; padding: clamp(15px, 5vw, 42px); }
 .leaderboard #leaderboard-scope { margin: 10px 0 0; }
 .leaderboard [role="status"]:empty { display: none; }
+.leaderboard .leaderboard-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 14px 16px;
+  color: var(--lavender);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  font-weight: 650;
+}
+.leaderboard-loading::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--line);
+  border-top-color: var(--lavender);
+  border-radius: 50%;
+  animation: leaderboard-spin .8s linear infinite;
+}
+@keyframes leaderboard-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .leaderboard-loading::before { animation: none; }
+}
 .table-wrap { margin: 20px 0; }
 .leaderboard table { width: 100%; border-collapse: collapse; text-align: left; }
 .leaderboard th, .leaderboard td { padding: 12px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

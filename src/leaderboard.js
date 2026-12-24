@@ -19,7 +19,8 @@ export function createLeaderboard({ showScreen }) {
     previous.disabled = true;
     next.disabled = true;
     pageNumber.textContent = '';
-    status.textContent = 'Загружаем результаты…';
+    status.classList.add('leaderboard-loading');
+    status.textContent = 'Результаты загружаются';
     try {
       const { entries, mode, page: currentPage, pages } = await getLeaderboard(requestedPage);
       if (current !== version) return;
@@ -42,6 +43,8 @@ export function createLeaderboard({ showScreen }) {
       status.textContent = entries.length ? '' : 'Пока нет результатов. Сыграй первым!';
     } catch {
       if (current === version) status.textContent = 'Не удалось загрузить результаты. Попробуй ещё раз.';
+    } finally {
+      if (current === version) status.classList.remove('leaderboard-loading');
     }
   }
   document.getElementById('open-leaderboard').addEventListener('click', () => open());

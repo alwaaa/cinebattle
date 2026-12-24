@@ -232,7 +232,7 @@ function settle(correct, elapsed, skipped = false) {
   $('feedback').className = 'feedback ' + results[index];
   const title = order[index].title + ' (' + order[index].year + ')';
   const damage = previousHealth - state.health;
-  const failureText = skipped ? 'Раунд пропущен.' : (timeout ? 'Время вышло! ' : 'Неверно! ') + title;
+  const failureText = (skipped ? 'Раунд пропущен. ' : timeout ? 'Время вышло! ' : 'Неверно! ') + title;
   $('feedback').textContent = valid
     ? 'Верно! ' + title + ' · +' + fmt(earned) + ' очков'
     : failureText + (damage ? ' · −' + damage + ' здоровья' : ' · Второй дубль защитил от урона');

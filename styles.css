@@ -24,7 +24,11 @@
   margin: 0 0 20px;
   font-size: clamp(26px, 5vw, 42px);
   letter-spacing: -.035em;
+  -webkit-user-select: none;
+  user-select: none;
 }
+/* The heading receives programmatic focus when rewards open; only cards need a visible focus ring. */
+.reward h1:focus { outline: none; }
 .reward-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

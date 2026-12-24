@@ -55,7 +55,8 @@ async function prepareGame() {
 }
 
 function screen(name) {
-  for (const id of ['start', 'game', 'finish', 'leaderboard']) $(id).hidden = id !== name;
+  for (const id of ['start', 'game', 'finish', 'leaderboard', 'how-to-play']) $(id).hidden = id !== name;
+  $('open-rules').hidden = name !== 'start';
   $('restart').hidden = name !== 'game';
 }
 function cancel() {
@@ -130,6 +131,7 @@ async function start() {
   $('play').disabled = true;
   $('again').disabled = true;
   $('open-leaderboard').disabled = true;
+  $('open-rules').disabled = true;
   $('finish-home').disabled = true;
   try {
     $('load-status').dataset.state = 'loading';
@@ -154,6 +156,7 @@ async function start() {
     $('play').disabled = false;
     $('again').disabled = false;
     $('open-leaderboard').disabled = false;
+    $('open-rules').disabled = false;
     $('finish-home').disabled = false;
   }
 }
@@ -295,6 +298,14 @@ async function play() {
   await start();
 }
 createLeaderboard({ showScreen: screen });
+$('open-rules').addEventListener('click', () => {
+  screen('how-to-play');
+  $('rules-title').focus();
+});
+$('rules-home').addEventListener('click', () => {
+  screen('start');
+  $('open-rules').focus();
+});
 $('play').addEventListener('click', play);
 $('again').addEventListener('click', play);
 $('retry-save').addEventListener('click', persistResult);

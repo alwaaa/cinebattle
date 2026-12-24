@@ -229,7 +229,6 @@ input::placeholder { color: var(--muted); }
 .rules div + div { border-left: 1px solid var(--line); }
 .rules strong { color: var(--pink); font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
 .rules span { color: var(--muted); font-size: 12px; }
-
 #game { max-width: 940px; margin: clamp(16px, 3vh, 32px) auto 0; }
 .hud {
   display: grid;
@@ -419,7 +418,7 @@ input::placeholder { color: var(--muted); }
 .inventory-description { padding: 4px 2px; }
 .inventory-description strong { display: block; color: var(--text); }
 
-.finish, .leaderboard, .player-dialog {
+.finish, .leaderboard, .rules-screen, .player-dialog {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -427,7 +426,29 @@ input::placeholder { color: var(--muted); }
   box-shadow: var(--depth);
 }
 .finish { max-width: 600px; margin: clamp(24px, 6vh, 58px) auto 0; padding: clamp(20px, 6vw, 48px); text-align: center; }
-.finish h1, .leaderboard h1 { margin: 0 0 9px; font-size: clamp(28px, 5vw, 48px); line-height: 1.1; letter-spacing: -.04em; }
+.finish h1, .leaderboard h1, .rules-screen h1 { margin: 0 0 9px; font-size: clamp(28px, 5vw, 48px); line-height: 1.1; letter-spacing: -.04em; }
+.rules-screen {
+  max-width: 820px;
+  margin: clamp(24px, 6vh, 50px) auto 0;
+  padding: clamp(17px, 5vw, 42px);
+}
+.rules-screen h1:focus { outline: none; }
+.rules-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.rules-panel {
+  padding: clamp(14px, 2.5vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+}
+.rules-panel-items { grid-column: 1 / -1; }
+.rules-panel h2 { margin: 0 0 7px; color: var(--lavender); font-size: 17px; }
+.rules-panel p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.rules-panel p + p { margin-top: 9px; }
 .final-score { display: grid; gap: 7px; padding: 18px 0; border-block: 1px solid var(--line); }
 .final-score span, .end-stats span { color: var(--muted); font-size: 14px; }
 .final-score strong { font-size: clamp(40px, 10vw, 70px); line-height: 1; color: var(--amber); font-variant-numeric: tabular-nums; }

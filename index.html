@@ -28,6 +28,7 @@
                     <svg class="icon mark" aria-hidden="true"><use href="#icon-clapper"/></svg>
                     <span>Cine<b>Battle</b></span>
                 </div>
+                <button class="quiet" id="open-rules" aria-controls="how-to-play">Правила</button>
                 <button class="quiet" id="restart" hidden>Начать заново</button>
             </header>
             <section id="start" class="intro">
@@ -74,7 +75,7 @@
                         <svg class="icon" aria-hidden="true"><use href="#icon-clapper"/></svg>
                     </div>
                     <h1>CineBattle</h1>
-                    <p class="hero-subtitle">Угадывай фильмы по кадрам</p>
+                    <p class="hero-subtitle">Киновикторина с элементами рогалика</p>
                     <div class="home-actions">
                         <button id="play" class="primary">
                             <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Играть
@@ -92,6 +93,26 @@
                     <div><strong>15 с</strong><span>базовое время</span></div>
                     <div><strong>5</strong><span>выборов предметов</span></div>
                 </div>
+            </section>
+            <section id="how-to-play" class="rules-screen" aria-labelledby="rules-title" hidden>
+                <h1 id="rules-title" tabindex="-1">Правила</h1>
+                <p class="lead">Угадывай фильмы по кадрам и набирай очки за быстрые ответы.</p>
+                <div class="rules-sections">
+                    <section class="rules-panel">
+                        <h2>Раунды и ответы</h2>
+                        <p>В партии 10 раундов. На каждый даётся 15 секунд базового времени. Вводи название фильма на русском или английском.</p>
+                    </section>
+                    <section class="rules-panel">
+                        <h2>Очки и здоровье</h2>
+                        <p>Чем быстрее верный ответ, тем больше очков. Ты начинаешь со 100 HP. Ошибка, пропуск или истечение времени обычно отнимают 20 HP. Партия заканчивается после десятого раунда или когда здоровье падает до нуля.</p>
+                    </section>
+                    <section class="rules-panel rules-panel-items">
+                        <h2>Предметы</h2>
+                        <p>Первый предмет выбираешь на нулевом раунде, перед первым кадром. Следующие выборы открываются после 2-го, 4-го, 6-го и 8-го раундов. Каждый раз игра предлагает три случайных предмета, из которых можно взять один.</p>
+                        <p>Предметы могут усилить множитель очков, добавить время, восстановить здоровье или защитить от ошибки. Некоторые дают бонус ценой времени или здоровья.</p>
+                    </section>
+                </div>
+                <button class="primary" id="rules-home">На главную</button>
             </section>
             <section id="game" hidden>
                 <div class="hud">

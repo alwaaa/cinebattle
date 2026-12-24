@@ -1,0 +1,167 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAppServer } from '../server/index.js';
+import { createKinopoiskClient, importCatalog, mapFilm, mapFrames, verifyFrame } from '../server/kinopoisk.js';
+import { listCatalog, saveMovie, migrateCatalog } from '../server/catalog-store.js';
+import { fetchMovies, prepareRounds } from '../src/movie-catalog.js';
+import { apiBase } from '../src/api-base.js';
+import { matchesMovie } from '../rules.js';
+
+const film = id => ({ kinopoiskId: id, type: 'FILM', nameRu: 'Film ' + id, nameOriginal: 'Original ' + id,
+  year: 2000, ratingKinopoisk: 8, ratingImdb: 7, genres: [{ genre: 'драма' }] });
+const still = id => ({ imageUrl: 'https://example.test/' + id + '.jpg', previewUrl: 'https://example.test/p/' + id + '.jpg' });
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
+const mockApi = fetcher => createKinopoiskClient({ key: 'test-secret', intervalMs: 0, fetcher, wait: async () => {} });
+
+test('filter films and keep existing alias normalization', () => {
+  const mapped = mapFilm({ ...film(1), nameRu: 'Интерстеллар', nameOriginal: 'Interstellar', year: 2014 });
+  assert.ok(matchesMovie('INTERSTELLAR 2014', mapped));
+  assert.ok(matchesMovie('Интерстелар', mapped));
+  assert.equal(mapFilm({ ...film(2), type: 'TV_SERIES' }), null);
+  assert.equal(mapFilm({ ...film(2), genres: [{ genre: 'документальный' }] }), null);
+  assert.equal(mapFilm({ ...film(2), nameRu: null }), null);
+  assert.equal(mapFilm({ ...film(2), year: 1979 }), null);
+  assert.equal(mapFilm({ ...film(2), ratingKinopoisk: 5 }), null);
+});
+
+test('frames are unique HTTPS URLs and MIME checked without retaining bytes', async () => {
+  assert.deepEqual(mapFrames([still(1), still(1), { imageUrl: 'http://example.test' }]),
+    [{ url: still(1).imageUrl, preview: still(1).previewUrl }]);
+  assert.equal(await verifyFrame(still(1).imageUrl, async () => new Response(null, { headers: { 'content-type': 'image/jpeg' } })), true);
+  assert.equal(await verifyFrame(still(1).imageUrl, async () => new Response(null, { headers: { 'content-type': 'text/html' } })), false);
+  assert.equal(await verifyFrame(still(1).imageUrl, async () => { throw Error('offline'); }), false);
+  const methods = [];
+  assert.equal(await verifyFrame(still(1).imageUrl, async (_, options) => {
+    methods.push(options.method ?? 'GET');
+    return methods.length === 1 ? new Response(null, { status: 405 }) :
+      new Response(null, { status: 206, headers: { 'content-type': 'image/webp' } });
+  }), true);
+  assert.deepEqual(methods, ['HEAD','GET']);
+});
+
+test('mock import reaches exactly 100 unique films, skips no-still and duplicate films, then no-ops', async () => {
+  const ids = new Set(), records = new Map(), calls = [];
+  const api = mockApi(async (url, options) => {
+    calls.push(url);
+    assert.equal(options.headers['X-API-KEY'], 'test-secret');
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith('/films')) {
+      assert.equal(parsed.searchParams.get('order'), 'NUM_VOTE');
+      const start = (Number(parsed.searchParams.get('page')) - 1) * 20 + 1;
+      return json({ totalPages: 7, items: Array.from({ length: 20 }, (_, i) => film(start + i)) });
+    }
+    assert.equal(parsed.searchParams.get('type'), 'STILL');
+    const id = Number(parsed.pathname.split('/')[4]);
+    return json({ items: id === 1 ? [] : [still(id), still(id), still(id + 1000)] });
+  });
+  const save = async (movie, frames) => {
+    assert.ok(!records.has(movie.kinopoiskId));
+    records.set(movie.kinopoiskId, frames);
+    return { saved: true, ids: new Set(records.keys()) };
+  };
+  const stats = await importCatalog({ api, ids, save, verify: async () => true });
+  assert.equal(stats.total, 100);
+  assert.equal(stats.imported, 100);
+  assert.equal(stats.frames, 200);
+  assert.equal(stats.reasons['no reachable stills'], 1);
+  assert.equal(stats.requests, 107);
+  const repeat = await importCatalog({ api, ids, save, verify: async () => true });
+  assert.equal(repeat.imported, 0);
+  assert.equal(repeat.requests, 0);
+  assert.equal(calls.length, 107);
+});
+
+test('request budget, HTTP quota, remaining quota and network retry', async () => {
+  const budget = createKinopoiskClient({ key: 'test', budget: 1, intervalMs: 0, fetcher: async () => json({}) });
+  await budget.get('/test');
+  await assert.rejects(budget.get('/test'), /budget exhausted/);
+  const rate = mockApi(async () => json({}, 429));
+  await assert.rejects(rate.get('/test'), /429/);
+  assert.equal(rate.requests, 1);
+  const remaining = mockApi(async () => json({}, 200, { 'x-ratelimit-remaining': '0' }));
+  await remaining.get('/test');
+  await assert.rejects(remaining.get('/test'), /budget exhausted/);
+  const offline = mockApi(async () => { throw Error('offline'); });
+  await assert.rejects(offline.get('/test'), /network error/);
+  assert.equal(offline.requests, 3);
+});
+
+test('interruption leaves saved movies and allows resuming without repeat image requests', async () => {
+  const records = new Set();
+  const save = async movie => {
+    records.add(movie.kinopoiskId);
+    return { saved: true, ids: new Set(records) };
+  };
+  const requests = [];
+  const fetcher = async url => {
+    requests.push(url);
+    if (url.includes('/films?')) return json({ totalPages: 1, items: [film(1), film(1), film(2)] });
+    return json({ items: [still(url.includes('/1/') ? 1 : 2)] });
+  };
+  const first = createKinopoiskClient({ key: 'test', budget: 2, intervalMs: 0, fetcher });
+  const a = await importCatalog({ api: first, ids: new Set(), save, target: 2, verify: async () => true });
+  assert.equal(a.total, 1);
+  assert.match(a.stopped, /budget/);
+  const resumed = await importCatalog({ api: mockApi(fetcher), ids: new Set(records), save, target: 2, verify: async () => true });
+  assert.equal(resumed.total, 2);
+  assert.equal(requests.filter(url => url.includes('/1/images')).length, 1);
+});
+
+test('migration and write use catalog tables only, roll back on failure', async () => {
+  const queries = [];
+  const db = { query: async (sql, params) => {
+    queries.push({ sql, params });
+    if (sql.includes('game_results')) throw Error('leaderboard touched');
+    if (sql.includes('SELECT kinopoisk_id')) return { rows: [] };
+    if (sql.includes('RETURNING id')) return { rows: [{ id: '1' }] };
+    if (sql.includes('INSERT INTO movie_frames')) throw Error('write failed');
+    return { rows: [] };
+  } };
+  await migrateCatalog(db);
+  await migrateCatalog(db);
+  assert.match(queries[0].sql, /CREATE TABLE IF NOT EXISTS movies/);
+  assert.match(queries[0].sql, /UNIQUE \(movie_id, image_url\)/);
+  await assert.rejects(saveMovie(db, mapFilm(film(1)), mapFrames([still(1)]), 100), /write failed/);
+  assert.equal(queries.at(-1).sql, 'ROLLBACK');
+});
+
+test('catalog format, active film filtering and frontend endpoint', async () => {
+  const movies = Array.from({ length: 11 }, (_, i) => ({ id: String(i), title: 'Film ' + i,
+    year: 2000, aliases: ['Original ' + i], frames: [still(i).imageUrl] }));
+  const catalog = await listCatalog({ query: async sql => {
+    assert.match(sql, /WHERE m.active AND f.active/);
+    return { rows: movies };
+  } });
+  assert.equal(catalog.length, 11);
+  assert.equal(catalog[0].id, undefined);
+  let outage = false;
+  const server = createAppServer({ catalog: async () => { if (outage) throw Error('db offline'); return catalog; } });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const root = 'http://127.0.0.1:' + server.address().port;
+  try {
+    const loaded = await fetchMovies({ location: new URL(root), fetcher: (path, opts) => fetch(root + path.slice(1), opts) });
+    assert.deepEqual(loaded, catalog);
+    const response = await fetch(root + '/api/movies', { headers: { Origin: 'http://127.0.0.1:5500' } });
+    assert.equal(response.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5500');
+    assert.equal((await fetch(root + '/.env')).status, 404);
+    assert.equal((await fetch(root + '/server/kinopoisk.js')).status, 404);
+    outage = true;
+    assert.equal((await fetch(root + '/api/movies')).status, 503);
+  } finally { await new Promise(resolve => server.close(resolve)); }
+  assert.equal(apiBase(new URL('https://alwaaa.github.io/cinebattle/')), 'https://cinebattle.onrender.com');
+  assert.equal(apiBase(new URL('http://127.0.0.1:5500')), 'http://127.0.0.1:8000');
+});
+
+test('preview loads only selected frames and substitutes failed movies without duplicates', async () => {
+  const movies = Array.from({ length: 100 }, (_, i) => ({ title: 'Film ' + i, frames: [still(i).imageUrl] }));
+  let attempts = 0;
+  const rounds = await prepareRounds(movies, new AbortController().signal, async url => {
+    attempts++;
+    if (attempts === 1) throw Error('bad image');
+    return { url };
+  });
+  assert.equal(rounds.length, 10);
+  assert.equal(new Set(rounds.map(m => m.title)).size, 10);
+  assert.equal(attempts, 11);
+  await assert.rejects(prepareRounds(movies, new AbortController().signal, async () => { throw Error('bad image'); }), /Insufficient/);
+});

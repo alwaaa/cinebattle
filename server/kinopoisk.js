@@ -1,0 +1,155 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import { movies as legacyMovies } from '../movies.js';
+import { normalize } from '../rules.js';
+
+const BASE = 'https://kinopoiskapiunofficial.tech';
+export class ImportStop extends Error {}
+
+export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fetcher = fetch, wait = sleep }) {
+  let requests = 0, remaining = Infinity, lastRequest = 0;
+  return {
+    get requests() { return requests; },
+    async get(path) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (requests >= budget || remaining <= 0) throw new ImportStop('Request budget exhausted');
+        await wait(Math.max(0, lastRequest + intervalMs - Date.now()));
+        requests++;
+        remaining--;
+        lastRequest = Date.now();
+        let response;
+        try {
+          response = await fetcher(BASE + path, {
+            headers: { 'X-API-KEY': key, Accept: 'application/json' },
+            redirect: 'error', signal: AbortSignal.timeout(15000)
+          });
+        } catch {
+          if (attempt === 2) throw new ImportStop('Kinopoisk network error after retries');
+          await wait(1000 * (attempt + 1));
+          continue;
+        }
+        for (const header of ['x-ratelimit-remaining', 'x-rate-limit-remaining', 'x-daily-limit-remaining']) {
+          const value = response.headers.get(header);
+          if (value !== null && /^\d+$/.test(value)) remaining = Math.min(remaining, Number(value));
+        }
+        if (response.ok) {
+          try { return await response.json(); }
+          catch { throw new ImportStop('Invalid Kinopoisk JSON response'); }
+        }
+        await response.body?.cancel().catch(() => {});
+        if ([402, 429].includes(response.status)) throw new ImportStop('Kinopoisk quota or rate limit (HTTP ' + response.status + '); retry later');
+        if (response.status === 404) return null;
+        if (response.status >= 500 && attempt < 2) {
+          await wait(1000 * (attempt + 1));
+          continue;
+        }
+        throw new ImportStop('Kinopoisk HTTP ' + response.status);
+      }
+    }
+  };
+}
+
+const string = value => typeof value === 'string' && value.trim() ? value.trim() : null;
+const rating = value => typeof value === 'number' && value >= 0 && value <= 10 ? value : null;
+const excluded = new Set(['документальный', 'короткометражка', 'короткометражный', 'реальное тв', 'ток-шоу', 'концерт', 'новости']);
+
+export function mapFilm(film, { fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6 } = {}) {
+  const title = string(film.nameRu), original = string(film.nameOriginal), english = string(film.nameEn);
+  const genres = (Array.isArray(film.genres) ? film.genres : []).map(g => string(g.genre)).filter(Boolean);
+  if (!Number.isSafeInteger(film.kinopoiskId) || film.kinopoiskId <= 0 ||
+      film.type !== 'FILM' || !title || !Number.isInteger(film.year) ||
+      film.year < fromYear || film.year > toYear || genres.some(g => excluded.has(g.toLowerCase())) ||
+      (rating(film.ratingKinopoisk) ?? 0) < minRating) return null;
+  const names = [title, original, english].filter(Boolean);
+  // Preserve custom aliases from the previous catalog for the matching film/year.
+  const legacy = legacyMovies.find(m => m.year === film.year &&
+    [m.title, ...m.aliases].some(alias => names.some(name => normalize(alias) === normalize(name))));
+  return {
+    kinopoiskId: film.kinopoiskId, title, original, english, year: film.year,
+    aliases: [...new Set([...names, ...(legacy?.aliases ?? [])])],
+    ratingKinopoisk: rating(film.ratingKinopoisk), ratingImdb: rating(film.ratingImdb), genres
+  };
+}
+
+function httpsUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      url.hostname !== new URL(BASE).hostname ? url.href : null;
+  } catch { return null; }
+}
+
+export function mapFrames(items) {
+  const seen = new Set();
+  return items.flatMap(item => {
+    const url = httpsUrl(item.imageUrl);
+    if (!url || seen.has(url)) return [];
+    seen.add(url);
+    return [{ url, preview: httpsUrl(item.previewUrl) }];
+  });
+}
+
+// Validate HTTP availability and MIME without writing files or retaining image bytes.
+export async function verifyFrame(url, fetcher = fetch) {
+  try {
+    let response = await fetcher(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) });
+    if ([403, 405, 501].includes(response.status) || (response.ok && !response.headers.get('content-type'))) {
+      await response.body?.cancel().catch(() => {});
+      response = await fetcher(url, { headers: { Range: 'bytes=0-1023' }, signal: AbortSignal.timeout(8000) });
+    }
+    const valid = response.ok && /^image\/(jpeg|png|webp|avif|gif)(?:;|$)/i.test(response.headers.get('content-type') ?? '');
+    await response.body?.cancel().catch(() => {});
+    return valid;
+  } catch { return false; }
+}
+
+export async function importCatalog({ api, ids, save, verify = verifyFrame, target = 100,
+  framesPerFilm = 5, fromYear = 1980, toYear = new Date().getFullYear(), minRating = 6, maxPages = 20 }) {
+  const initialRequests = api.requests;
+  const stats = { requests: 0, found: 0, imported: 0, skipped: 0, frames: 0, errors: 0, reasons: {}, total: ids.size };
+  const skip = reason => {
+    stats.skipped++;
+    stats.reasons[reason] = (stats.reasons[reason] ?? 0) + 1;
+  };
+  const seen = new Set();
+  try {
+    for (let page = 1; page <= maxPages && ids.size < target; page++) {
+      const query = new URLSearchParams({ type: 'FILM', order: 'NUM_VOTE', yearFrom: fromYear,
+        yearTo: toYear, ratingFrom: minRating, ratingTo: 10, page });
+      const result = await api.get('/api/v2.2/films?' + query);
+      if (!Array.isArray(result?.items)) throw new ImportStop('Unexpected films response');
+      if (!result.items.length) break;
+      for (const film of result.items) {
+        if (ids.size >= target) break;
+        stats.found++;
+        const id = film.kinopoiskId;
+        if (ids.has(id) || seen.has(id)) { skip('already imported or seen'); continue; }
+        seen.add(id);
+        const movie = mapFilm(film, { fromYear, toYear, minRating });
+        if (!movie) { skip('film filters'); continue; }
+        const images = await api.get('/api/v2.2/films/' + id + '/images?type=STILL&page=1');
+        if (images !== null && !Array.isArray(images?.items)) throw new ImportStop('Unexpected images response');
+        const frames = [];
+        for (const frame of mapFrames(images?.items ?? [])) {
+          if (frames.length >= framesPerFilm) break;
+          if (await verify(frame.url)) frames.push(frame);
+        }
+        if (!frames.length) { skip('no reachable stills'); continue; }
+        const saved = await save(movie, frames);
+        for (const existing of saved.ids) ids.add(existing);
+        if (!saved.saved) { skip('already imported or target reached'); continue; }
+        stats.imported++;
+        stats.frames += frames.length;
+      }
+      if (Number.isInteger(result.totalPages) && page >= result.totalPages) break;
+      // The endpoint may cap search results despite returning a truncated totalPages.
+      // Keep probing later pages until the API returns an empty page or our configured cap.
+    }
+  } catch (error) {
+    stats.errors++;
+    stats.stopped = error instanceof ImportStop ? error.message : 'Storage or unexpected error';
+  }
+  stats.requests = api.requests - initialRequests;
+  stats.total = ids.size;
+  if (ids.size < target && !stats.stopped) stats.stopped = 'Candidate pages exhausted';
+  return stats;
+}

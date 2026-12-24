@@ -1,5 +1,5 @@
-import { movies } from './movies.js';
-import { RULES, isRewardRound, matchesMovie, resolveRound, rewardChoices, roundDurationMs, skipRound, shuffled } from './rules.js';
+import { fetchMovies, prepareRounds } from './src/movie-catalog.js';
+import { RULES, isRewardRound, matchesMovie, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
 import { acquireItem, createInventory } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
@@ -43,68 +43,14 @@ function playFeedback(correct) {
 const $ = id => document.getElementById(id);
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 const answerHint = 'Принимаются названия на русском и английском.';
-const frameTimeoutMs = 18000;
 const preparationTimeoutMs = 30000;
 let state, order, index, results, startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, offeredRounds;
 let player, pendingResult;
 let healthAnimation;
-const cached = new Map();
-
-function loadFrame(file, signal) {
-  if (cached.has(file)) return Promise.resolve(cached.get(file));
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const timer = setTimeout(fail, frameTimeoutMs);
-    function cleanup() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', fail);
-      image.onload = null;
-      image.onerror = null;
-    }
-    function fail() {
-      cleanup();
-      image.removeAttribute('src');
-      reject(new Error('Не удалось загрузить кадр.'));
-    }
-    image.onload = () => {
-      cleanup();
-      cached.set(file, image.src);
-      resolve(image.src);
-    };
-    image.onerror = fail;
-    signal.addEventListener('abort', fail, { once: true });
-    image.src = 'images/' + file;
-  });
-}
-
-async function prepareMovie(movie, signal) {
-  for (const file of shuffled(movie.frames)) {
-    signal.throwIfAborted();
-    try {
-      return { ...movie, frame: await loadFrame(file, signal) };
-    } catch {
-      // Try another frame before replacing the film.
-    }
-  }
-  return null;
-}
-
 async function prepareGame() {
-  const signal = AbortSignal.timeout(preparationTimeoutMs);
-  const candidates = shuffled(movies);
-  const selected = candidates.splice(0, RULES.rounds);
-  const rounds = await Promise.all(selected.map(async movie => {
-    let round = await prepareMovie(movie, signal);
-    while (!round && candidates.length) {
-      round = await prepareMovie(candidates.shift(), signal);
-    }
-    return round;
-  }));
-  if (rounds.length < RULES.rounds || rounds.some(round => !round)) {
-    throw new Error('Не хватает кадров для партии.');
-  }
-  return rounds;
+  const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
+  return prepareRounds(movies, AbortSignal.timeout(preparationTimeoutMs));
 }
 
 function screen(name) {
@@ -198,7 +144,7 @@ async function start() {
     if (token !== session) return;
     cancel();
     screen('start');
-    $('load-status').textContent = 'Кадры не загрузились. Попробуй начать ещё раз.';
+    $('load-status').textContent = 'Каталог или кадры недоступны. Проверь подключение к серверу и попробуй ещё раз.';
   } finally {
     $('play').disabled = false;
     $('again').disabled = false;
@@ -242,9 +188,11 @@ function nextRound() {
   $('feedback').className = 'feedback';
   $('feedback').textContent = 'Нажми Enter, чтобы отправить ответ.';
   $('answer').value = '';
-  // Cached image has already loaded; allow it to render before starting the timer.
-  const frame = $('frame');
-  frame.src = movie.frame;
+  // Present the already loaded image before starting the timer.
+  const previous = $('frame');
+  movie.image.id = previous.id;
+  movie.image.alt = previous.alt;
+  previous.replaceWith(movie.image);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token !== session || phase !== 'presenting') return;
     setAnswerEnabled(true);

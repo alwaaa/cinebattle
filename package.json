@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "catalog:migrate": "node server/catalog-cli.js migrate",
+    "catalog:import": "node server/catalog-cli.js import",
+    "catalog:stats": "node server/catalog-cli.js stats"
   },
   "dependencies": {
     "pg": "^8.23.1"

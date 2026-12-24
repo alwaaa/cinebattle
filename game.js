@@ -92,10 +92,12 @@ function showHealthLoss(previous, current) {
   const amount = Math.max(0, previous - current);
   if (!amount || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   loss.style.left = current / state.maxHealth * 100 + '%';
+  loss.style.width = amount / state.maxHealth * 100 + '%';
   healthAnimation = loss.animate([
-    { width: amount / state.maxHealth * 100 + '%' },
-    { width: '0%' }
-  ], { duration: 850, delay: 250, easing: 'ease-in-out', fill: 'backwards' });
+    { opacity: 1, offset: 0 },
+    { opacity: 1, offset: .4 },
+    { opacity: 0, offset: 1 }
+  ], { duration: 1200, easing: 'ease-in-out' });
 }
 function hud() {
   $('health-value').textContent = healthLabel();

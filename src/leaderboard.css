@@ -7,12 +7,31 @@
 .player-dialog h2 { margin: 0 0 8px; font-size: 26px; }
 .player-dialog form > label:not(.anonymous-option) { display: block; margin: 20px 0 8px; font-weight: 650; }
 .player-dialog .text-input { width: 100%; }
+.player-dialog .text-input:focus {
+  border-color: var(--pink);
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  box-shadow: inset 0 0 8px #ff79c619, 0 0 6px #ff79c65c, 0 0 18px #ff3d9130;
+}
+@media (forced-colors: active) {
+  .player-dialog .text-input:focus { outline-color: Highlight; }
+}
 .player-dialog .text-input:disabled { opacity: .5; }
 .anonymous-option { display: flex; gap: 10px; align-items: center; min-height: 44px; margin-top: 8px; cursor: pointer; }
 .anonymous-option input { width: 19px; height: 19px; accent-color: var(--accent); }
 .player-error { color: var(--red); font-size: 14px; }
 .dialog-actions, .leaderboard-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .dialog-actions { justify-content: flex-end; }
+.dialog-actions .primary {
+  color: #fff;
+  background: linear-gradient(110deg, #82215c, #a52863 67%, #8d345a);
+  border-color: #e668aa;
+  box-shadow: inset 0 1px 0 #ffc1df33, 0 3px 15px #ff3d9126;
+}
+.dialog-actions .primary:hover:not(:disabled) {
+  border-color: var(--pink);
+  box-shadow: inset 0 1px 0 #ffc1df66, 0 4px 20px #ff3d914f;
+}
 
 .leaderboard { max-width: 820px; margin: clamp(24px, 6vh, 50px) auto 0; padding: clamp(15px, 5vw, 42px); }
 .leaderboard #leaderboard-scope { margin: 10px 0 0; }

@@ -20,7 +20,7 @@
   --glow: 0 0 24px #ff3d9126;
   --depth: 0 18px 55px #0006;
   --speed: 180ms;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -190,7 +190,6 @@ input::placeholder { color: var(--muted); }
 .intro h1 {
   margin: 0;
   padding: 0 .11em .1em 0;
-  font-family: "Arial Black", Arial, system-ui, sans-serif;
   font-size: clamp(38px, 10.4vw, 120px);
   font-style: italic;
   font-weight: 900;

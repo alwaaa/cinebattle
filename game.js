@@ -45,7 +45,7 @@ function playFeedback(correct) {
 const $ = id => document.getElementById(id);
 const timerRow = $('time-row');
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
-const answerHint = 'Принимаются названия на русском и английском.';
+const answerHint = 'Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.';
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
 let startedAt, durationMs, raf, transition, session = 0;

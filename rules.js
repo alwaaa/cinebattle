@@ -1,33 +1,34 @@
 import { eligibleItems, ITEMS } from './src/items.js';
 import { acquireItem, createInventory, itemModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
+import { CLASSIC_MODE } from './src/classic-mode.js';
 export { normalize, matchesMovie } from './src/answer-validation.js';
 
 export const RULES = Object.freeze({
-  rounds: 10, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
-  rewardEvery: 2, rewardChoices: 3
+  rounds: CLASSIC_MODE.rounds, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
+  rewardEvery: CLASSIC_MODE.rewardEvery, rewardChoices: 3
 });
 
-export function isRewardRound(completedRounds, totalRounds = RULES.rounds) {
-  return completedRounds < totalRounds && completedRounds % RULES.rewardEvery === 0;
+export function isRewardRound(completedRounds, totalRounds = RULES.rounds, rewardEvery = RULES.rewardEvery) {
+  return completedRounds < totalRounds && completedRounds % rewardEvery === 0;
 }
 
 export function rewardChoices(state) {
   return shuffled(eligibleItems(state.health, state.maxHealth)).slice(0, RULES.rewardChoices);
 }
 
-export function maxRunHealth() {
-  const rewardCount = Math.ceil(RULES.rounds / RULES.rewardEvery);
+export function maxRunHealth({ rounds, rewardEvery } = CLASSIC_MODE) {
+  const rewardCount = Math.ceil(rounds / rewardEvery);
   return RULES.maxHealth + rewardCount * Math.max(...ITEMS.map(({ effects }) => effects.maxHealthAdd ?? 0));
 }
 
-export function maxRunScore() {
+export function maxRunScore({ rounds, rewardEvery } = CLASSIC_MODE) {
   const scoringItems = ITEMS.filter(({ effects }) => effects.scoreAdd || effects.scorePercent ||
     effects.fastScore || effects.lowHealthScore || effects.streakScoreHundredths);
 
   function bestFrom(round, state) {
-    if (round === RULES.rounds) return state.score;
+    if (round === rounds) return state.score;
     const playPair = next => {
-      const end = Math.min(round + RULES.rewardEvery, RULES.rounds);
+      const end = Math.min(round + rewardEvery, rounds);
       for (let i = round; i < end; i++) next = resolveRound(next, true, 0);
       return bestFrom(end, next);
     };

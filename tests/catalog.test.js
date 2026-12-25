@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../server/index.js';
 import { createKinopoiskClient, importCatalog, mapFilm, mapFrames, verifyFrame } from '../server/kinopoisk.js';
 import { listCatalog, saveMovie, migrateCatalog } from '../server/catalog-store.js';
-import { fetchMovies, prepareRounds } from '../src/movie-catalog.js';
+import { createClassicRoundSource, fetchMovies, prepareRounds } from '../src/movie-catalog.js';
 import { apiBase } from '../src/api-base.js';
 import { matchesMovie } from '../rules.js';
 
@@ -283,6 +283,32 @@ test('preview loads only selected frames and substitutes failed movies without d
   assert.equal(new Set(rounds.map(m => m.kinopoiskId)).size, 10);
   assert.equal(attempts, 11);
   await assert.rejects(prepareRounds(movies, new AbortController().signal, async () => { throw Error('bad image'); }), /Insufficient/);
+});
+
+test('classic source yields ten prepared rounds and checks answers against the whole catalog', async () => {
+  const movies = Array.from({ length: 10 }, (_, i) => ({
+    kinopoiskId: i + 1,
+    title: 'Film ' + i,
+    aliases: i === 0 ? ['Shared title'] : [],
+    frames: [still(i).imageUrl]
+  }));
+  const unavailable = { kinopoiskId: 11, title: 'Shared title', frames: [] };
+  const signal = new AbortController().signal;
+  const loaded = new Map();
+  const source = await createClassicRoundSource([...movies, unavailable], signal, async url => {
+    const image = { url };
+    loaded.set(url, image);
+    return image;
+  });
+  assert.equal(loaded.size, 10);
+  const rounds = Array.from({ length: 10 }, () => source.nextRound());
+  assert.equal(new Set(rounds.map(round => round.kinopoiskId)).size, 10);
+  for (const round of rounds) {
+    assert.equal(round.image, loaded.get(round.frames[0]));
+    assert.ok(round.acceptsAnswer(round.title));
+  }
+  assert.ok(!rounds.find(round => round.kinopoiskId === 1).acceptsAnswer('Shared title'));
+  assert.equal(source.nextRound(), undefined);
 });
 
 test('rounds use one slot per film ID even when duplicate entries have different frames', async () => {

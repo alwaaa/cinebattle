@@ -1,6 +1,6 @@
-import { fetchMovies, prepareRounds } from './src/movie-catalog.js';
+import { createClassicRoundSource, fetchMovies } from './src/movie-catalog.js';
+import { CLASSIC_MODE } from './src/classic-mode.js';
 import { RULES, isRewardRound, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
-import { createAnswerIndex } from './src/answer-validation.js';
 import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
@@ -46,20 +46,11 @@ const timerRow = $('time-row');
 const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
 const answerHint = 'Принимаются названия на русском и английском.';
 const preparationTimeoutMs = 30000;
-let state, order, index, results, startedAt, durationMs, raf, transition, session = 0;
+let mode, state, roundSource, currentRound, completedRounds, results;
+let startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, offeredRounds;
 let player, finishedResultId;
 let healthAnimation;
-async function prepareGame() {
-  const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
-  const answers = createAnswerIndex(movies);
-  const candidates = movies.map(movie => ({
-    ...movie,
-    acceptsAnswer: value => answers.matches(value, movie)
-  }));
-  return prepareRounds(candidates, AbortSignal.timeout(preparationTimeoutMs));
-}
-
 function screen(name) {
   for (const id of ['start', 'game', 'finish', 'leaderboard', 'how-to-play']) $(id).hidden = id !== name;
   $('open-rules').hidden = name !== 'start';
@@ -73,6 +64,8 @@ function cancel() {
   healthAnimation = null;
   reward = null;
   offeredRounds = new Set();
+  roundSource = null;
+  currentRound = null;
   $('reward').hidden = true;
   $('reward-choices').replaceChildren();
   $('round-view').hidden = true;
@@ -105,15 +98,17 @@ function hud() {
   $('health-track').setAttribute('aria-valuemax', state.maxHealth);
   $('health-track').setAttribute('aria-valuenow', state.health);
   $('score').textContent = fmt(state.score);
-  $('round-no').textContent = String(index + 1).padStart(2, '0');
+  const roundNumber = completedRounds + (phase === 'feedback' ? 0 : 1);
+  $('round-no').textContent = String(roundNumber).padStart(2, '0');
   const modifiers = itemModifiers(state.inventory, state.health);
   $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
   renderInventory($('inventory'), state.inventory, modifiers);
 }
 function paintDots() {
-  $('dots').replaceChildren(...order.map((_, i) => {
+  $('dots').replaceChildren(...Array.from({ length: mode.rounds }, (_, i) => {
     const dot = document.createElement('span');
-    dot.className = 'dot ' + (results[i] ?? (i === index ? 'active' : ''));
+    const active = phase !== 'feedback' && i === completedRounds;
+    dot.className = 'dot ' + (results[i] ?? (active ? 'active' : ''));
     dot.title = 'Раунд ' + (i + 1) + (results[i] === 'good' ? ': верно' : results[i] === 'bad' ? ': ошибка' : results[i] === 'skipped' ? ': пропущен' : '');
     return dot;
   }));
@@ -131,7 +126,7 @@ function tick(now) {
   if (elapsed >= durationMs) settle(false, elapsed);
   else raf = requestAnimationFrame(tick);
 }
-async function start() {
+async function start(selectedMode, createRoundSource) {
   enableAudio();
   cancel();
   phase = 'loading';
@@ -144,12 +139,15 @@ async function start() {
   try {
     $('load-status').dataset.state = 'loading';
     $('load-status').textContent = 'Загружаем кадры…';
-    const rounds = await prepareGame();
+    const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
+    const source = await createRoundSource(movies, AbortSignal.timeout(preparationTimeoutMs));
     if (token !== session) return;
-    order = rounds;
+    mode = selectedMode;
+    roundSource = source;
     state = { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
-    index = 0;
+    completedRounds = 0;
     results = [];
+    $('round-total').textContent = ' / ' + mode.rounds;
     screen('game');
     delete $('load-status').dataset.state;
     $('load-status').textContent = answerHint;
@@ -169,8 +167,8 @@ async function start() {
   }
 }
 function openReward() {
-  if (offeredRounds.has(index)) return;
-  offeredRounds.add(index);
+  if (offeredRounds.has(completedRounds)) return;
+  offeredRounds.add(completedRounds);
   phase = 'reward';
   const offer = rewardChoices(state);
   reward = offer;
@@ -193,7 +191,8 @@ function openReward() {
   $('reward-title').focus();
 }
 function nextRound() {
-  const token = session, movie = order[index];
+  const token = session;
+  currentRound = roundSource.nextRound();
   phase = 'presenting';
   durationMs = roundDurationMs(state.inventory);
   hud();
@@ -206,9 +205,9 @@ function nextRound() {
   $('answer').value = '';
   // Present the already loaded image before starting the timer.
   const previous = $('frame');
-  movie.image.id = previous.id;
-  movie.image.alt = previous.alt;
-  previous.replaceWith(movie.image);
+  currentRound.image.id = previous.id;
+  currentRound.image.alt = previous.alt;
+  previous.replaceWith(currentRound.image);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token !== session || phase !== 'presenting') return;
     setAnswerEnabled(true);
@@ -231,27 +230,27 @@ function settle(correct, elapsed, skipped = false) {
     : resolveRound(state, correct, elapsed, durationMs);
   const { valid, earned, ...nextState } = result;
   state = nextState;
-  const completed = index + 1;
-  const finished = state.health === 0 || completed >= order.length;
+  const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
+  results[completedRounds] = outcome;
+  completedRounds++;
+  const finished = state.health === 0 || completedRounds >= mode.rounds;
   if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
-  results[index] = skipped ? 'skipped' : valid ? 'good' : 'bad';
   hud();
   paintDots();
   if (!valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
-  feedback.className = 'round-result ' + results[index];
-  const movie = order[index];
+  feedback.className = 'round-result ' + outcome;
   const title = document.createElement('strong');
   title.className = 'feedback-title';
-  title.textContent = movie.title;
+  title.textContent = currentRound.title;
   const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
   const damage = previousHealth - state.health;
   const details = valid
     ? '+' + fmt(earned) + ' очков'
     : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
-  feedback.replaceChildren(status + ' ', title, ' (' + movie.year + ') · ' + details);
+  feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details);
   feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const token = session;
   transition = setTimeout(() => {
@@ -259,8 +258,7 @@ function settle(correct, elapsed, skipped = false) {
     if (finished) {
       end();
     } else {
-      index = completed;
-      if (isRewardRound(completed, order.length)) openReward();
+      if (isRewardRound(completedRounds, mode.rounds, mode.rewardEvery)) openReward();
       else nextRound();
     }
   }, 1250);
@@ -290,18 +288,18 @@ function queueFinishedResult() {
 function end() {
   cancel();
   screen('finish');
-  $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === order.length ? 'Идеальное прохождение!' : 'Все раунды пройдены';
+  $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === mode.rounds ? 'Идеальное прохождение!' : 'Все раунды пройдены';
   $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = healthLabel();
-  $('end-correct').textContent = state.correct + ' / ' + order.length;
+  $('end-correct').textContent = state.correct + ' / ' + mode.rounds;
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
   if (phase !== 'active' || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
-  settle(order[index].acceptsAnswer($('answer').value), elapsed);
+  settle(currentRound.acceptsAnswer($('answer').value), elapsed);
 });
 $('skip').addEventListener('click', () => {
   if (phase === 'active') settle(false, performance.now() - startedAt, true);
@@ -311,7 +309,7 @@ async function play() {
   const selected = await askPlayer();
   if (!selected) return;
   player = selected;
-  await start();
+  await start(CLASSIC_MODE, createClassicRoundSource);
 }
 createLeaderboard({ showScreen: screen });
 $('open-rules').addEventListener('click', () => {

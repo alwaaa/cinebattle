@@ -1,4 +1,6 @@
 import { apiBase } from './api-base.js';
+import { createAnswerIndex } from './answer-validation.js';
+import { CLASSIC_MODE } from './classic-mode.js';
 import { RULES, shuffled } from '../rules.js';
 
 export async function fetchMovies({ location = window.location, fetcher = fetch, signal } = {}) {
@@ -64,4 +66,19 @@ export async function prepareRounds(movies, signal, loader = loadFrame, count = 
   }));
   if (rounds.length < count || rounds.some(round => !round)) throw new Error('Insufficient reachable frames');
   return rounds;
+}
+
+export async function createClassicRoundSource(movies, signal, loader = loadFrame) {
+  const answers = createAnswerIndex(movies);
+  const candidates = movies.map(movie => ({
+    ...movie,
+    acceptsAnswer: value => answers.matches(value, movie)
+  }));
+  const rounds = await prepareRounds(candidates, signal, loader, CLASSIC_MODE.rounds);
+  const prepared = rounds.values();
+  return {
+    nextRound() {
+      return prepared.next().value;
+    }
+  };
 }

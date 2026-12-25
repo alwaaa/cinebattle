@@ -73,6 +73,7 @@ function cancel() {
   $('reward-choices').replaceChildren();
   $('round-view').hidden = true;
   $('frame-wait').hidden = true;
+  $('show-results').hidden = true;
   $('frame').removeAttribute('src');
   setAnswerEnabled(false);
   setStartControls(false);
@@ -229,7 +230,7 @@ async function nextRound() {
   $('round-view').hidden = false;
   $('time-track').setAttribute('aria-valuemax', durationMs / 1000);
   paintTime(durationMs);
-  $('feedback').className = 'round-result';
+  $('round-result').className = 'round-result';
   $('feedback').replaceChildren();
   $('answer').value = '';
   // Present the already loaded image before starting the timer.
@@ -265,16 +266,12 @@ function settle(correct, elapsed, skipped = false) {
   const finished = isRunFinished(state.health, completedRounds, mode);
   if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
-  if (state.health === 0) {
-    end();
-    return;
-  }
   hud();
   paintDots();
   if (!valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
-  feedback.className = 'round-result ' + outcome;
+  $('round-result').className = 'round-result ' + outcome;
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = currentRound.title;
@@ -284,6 +281,18 @@ function settle(correct, elapsed, skipped = false) {
     ? '+' + fmt(earned) + ' очков' + (damage < 0 ? ' · +' + fmt(-damage) + ' HP' : '')
     : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details);
+
+  if (finished && !valid) {
+    const notice = document.createElement('span');
+    notice.className = 'feedback-game-over';
+    notice.textContent = 'Игра окончена';
+    feedback.append(notice);
+    $('show-results').hidden = false;
+    $('show-results').focus({ preventScroll: true });
+    $('round-result').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return;
+  }
+
   feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const token = session;
   transition = setTimeout(() => {
@@ -385,6 +394,9 @@ $('rules-home').addEventListener('click', () => {
 });
 $('play').addEventListener('click', () => play());
 $('again').addEventListener('click', () => play(mode.id));
+$('show-results').addEventListener('click', () => {
+  if (phase === 'feedback' && !$('show-results').hidden) end();
+});
 $('retry-frame').addEventListener('click', () => {
   if (phase === 'frame-error') void nextRound();
 });

@@ -325,7 +325,7 @@ input::placeholder { color: var(--muted); }
   line-height: 1.4;
   text-align: center;
 }
-.round-result:not(:empty) {
+.round-result:has(#feedback:not(:empty)) {
   margin-block: 8px;
   padding: 8px 12px;
   border: 1px solid var(--violet);
@@ -335,6 +335,8 @@ input::placeholder { color: var(--muted); }
 }
 .round-result.good { color: var(--green); }
 .round-result.bad { color: var(--red); }
+.feedback-game-over { display: block; margin-top: 6px; color: var(--muted); }
+#show-results { margin-top: 8px; }
 .feedback-title {
   display: block;
   margin-block: 3px;

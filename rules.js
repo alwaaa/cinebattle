@@ -46,8 +46,10 @@ export function maxRunScore({ rounds, rewardEvery } = CLASSIC_MODE) {
 }
 
 export function roundDurationMs(inventory) {
+  if (!inventory) return RULES.roundMs;
   const { timeAddMs, timeFactor } = itemModifiers(inventory);
-  return Math.max(1, (RULES.roundMs + timeAddMs) * timeFactor);
+  const durationMs = Math.max(1, (RULES.roundMs + timeAddMs) * timeFactor);
+  return durationMs + inventory.nextRoundTimeBonusMs;
 }
 export function pointsForElapsed(elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs >= RULES.roundMs) return 0;
@@ -55,7 +57,7 @@ export function pointsForElapsed(elapsedMs) {
   // 5000 points at 1.5 seconds elapsed; 1 at 14.85 seconds elapsed.
   return Math.max(1, Math.round(1 + 4999 * (14850 - elapsedMs) / 13350));
 }
-export function resolveRound(state, correct, elapsedMs, durationMs = RULES.roundMs) {
+export function resolveRound(state, correct, elapsedMs, durationMs = roundDurationMs(state.inventory)) {
   const valid = Boolean(correct && Number.isFinite(elapsedMs) && elapsedMs < durationMs);
   if (!valid) return { ...skipRound(state), earned: 0, valid };
   // Extra time keeps the existing minimum reward after the original time limit.
@@ -68,13 +70,16 @@ export function resolveRound(state, correct, elapsedMs, durationMs = RULES.round
     const additiveHundredths = Math.round((mods.permanentScore + mods.streakScore) * 100);
     earned = Math.round(baseScore * additiveHundredths *
       mods.fastScore * mods.lowHealthScore * mods.otherScore / 100);
-    next = { ...state, inventory: recordCorrectAnswer(inventory) };
+    const answer = recordCorrectAnswer(inventory);
+    const health = answer.heal ? Math.min(state.maxHealth, state.health + answer.heal) : state.health;
+    next = { ...state, health, inventory: answer.inventory };
   }
   return { ...next, score: state.score + earned, correct: state.correct + 1, earned, valid };
 }
 export function skipRound(state) {
   const mistake = state.inventory && recordMistake(state.inventory);
-  const health = mistake?.protected ? state.health : Math.max(0, state.health - RULES.penalty);
+  const damage = RULES.penalty * (mistake?.damageFactor ?? 1);
+  const health = mistake?.protected ? state.health : Math.max(0, state.health - damage);
   return mistake ? { ...state, health, inventory: mistake.inventory } : { ...state, health };
 }
 export function shuffled(list) {

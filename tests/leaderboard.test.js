@@ -55,6 +55,16 @@ test('граница очков учитывает пять наград, ста
   assert.equal(state.health, 7);
   assert.equal(state.score, 330000);
   assert.equal(validateResult({ ...sample, score: state.score, health: state.health }).score, state.score);
+
+  const ticket = ITEMS.find(item => item.id === 'burning_ticket');
+  state = { health: 100, maxHealth: 100, score: 0, correct: 0, inventory: createInventory() };
+  for (let i = 0; i < 5; i++) {
+    state = acquireItem(state, ticket);
+    state = resolveRound(resolveRound(state, true, 0), true, 0);
+  }
+  assert.equal(state.score, 200000);
+  const result = { ...sample, mode: 'classic', completedRounds: 10, score: state.score, health: state.health };
+  assert.equal(validateResult(result).score, state.score);
 });
 
 test('проверка типов, корректности Unicode и точного формата идентификатора', () => {

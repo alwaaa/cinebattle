@@ -1,7 +1,7 @@
 import { ITEMS } from './items.js';
 
 export function createInventory() {
-  return { counts: {}, streakBonusHundredths: 0 };
+  return { counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0 };
 }
 
 export function acquireItem(state, { id, effects }) {
@@ -46,19 +46,36 @@ export function itemModifiers(inventory, health, elapsedMs = Infinity) {
 }
 
 export function recordCorrectAnswer(inventory) {
-  let bonus = inventory.streakBonusHundredths;
+  let streakBonusHundredths = inventory.streakBonusHundredths;
+  let streakHeal = 0;
   for (const { item: { effects }, count } of inventoryEntries(inventory)) {
-    bonus += (effects.streakScoreHundredths ?? 0) * count;
+    streakBonusHundredths += (effects.streakScoreHundredths ?? 0) * count;
+    streakHeal += (effects.streakHeal ?? 0) * count;
   }
-  return { ...inventory, streakBonusHundredths: bonus };
+  const healingStreak = streakHeal ? (inventory.healingStreak + 1) % 3 : 0;
+  return {
+    inventory: { ...inventory, streakBonusHundredths, healingStreak, nextRoundTimeBonusMs: 0 },
+    heal: healingStreak === 0 ? streakHeal : 0
+  };
 }
 
 export function recordMistake(inventory) {
-  const shield = inventoryEntries(inventory).find(({ item }) => item.effects.shield);
+  let protectedByShield = false;
+  let nextRoundTimeBonusMs = 0;
+  let damageFactor = 1;
   const counts = { ...inventory.counts };
-  if (shield) {
-    counts[shield.item.id] -= 1;
-    if (counts[shield.item.id] === 0) delete counts[shield.item.id];
+  for (const { item: { id, effects }, count } of inventoryEntries(inventory)) {
+    nextRoundTimeBonusMs += (effects.mistakeTimeAddMs ?? 0) * count;
+    damageFactor += (effects.mistakeDamageAdd ?? 0) * count;
+    if (effects.shield && !protectedByShield) {
+      protectedByShield = true;
+      if (count === 1) delete counts[id];
+      else counts[id] -= 1;
+    }
   }
-  return { inventory: { counts, streakBonusHundredths: 0 }, protected: Boolean(shield) };
+  return {
+    inventory: { ...createInventory(), counts, nextRoundTimeBonusMs },
+    protected: protectedByShield,
+    damageFactor
+  };
 }

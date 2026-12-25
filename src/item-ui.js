@@ -13,6 +13,9 @@ const itemPaths = new Map([
   ['devils_deal', 'M4 10 3 3l6 4m11 3 1-7-6 4M4 13a8 7 0 1 0 16 0 8 7 0 1 0-16 0Zm4-2 2 1m6-1-2 1m-5 4c2 2 4 2 6 0'],
   ['adrenaline', 'M13 2 4 14h7l-1 8 10-12h-7l1-8Z'],
   ['race_against_time', 'M9 2h6m-3 0v3m5 1 2-2m-7 5v4l3 2m4.5-2a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0Z'],
+  ['directors_clapper', 'M3 10h18v11H3V10Zm0 0L2 6l17-4 1 4L3 10Zm3-5 3 3m4-5 3 3m-4 8v4m-2-2h4'],
+  ['large_cola', 'M5 8h14l-2 13H7L5 8ZM4 8h16m-9 0 2-5 4-1M6 13h12'],
+  ['burning_ticket', 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm9 8c-2 0-3-2-1-3l1-3 2 3c1 2 0 3-2 3Z'],
 ]);
 
 function label(tag, text, className) {

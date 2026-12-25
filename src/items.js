@@ -23,7 +23,13 @@ export const ITEMS = Object.freeze([
   item('adrenaline', '⚡', 'Адреналин', 'Двойные очки при 10 HP или меньше',
     { lowHealthScore: 1, thresholdHealth: 10 }),
   item('race_against_time', '⏱️', 'Гонка со временем', '+50% очков, но на 30% меньше времени на ответ',
-    { scorePercent: 0.5, timeFactor: 0.7 })
+    { scorePercent: 0.5, timeFactor: 0.7 }),
+  item('directors_clapper', '🎬', 'Режиссёрская хлопушка', 'Каждый третий правильный ответ подряд восстанавливает 15 HP.',
+    { streakHeal: 15 }),
+  item('large_cola', '🥤', 'Большая кола', 'После неправильного ответа следующий раунд длится на 1 секунду дольше.',
+    { mistakeTimeAddMs: 1000 }),
+  item('burning_ticket', '🔥', 'Горящий билет', '+1 к множителю очков, но получаемый за ошибки урон увеличивается на 50%.',
+    { scoreAdd: 1, mistakeDamageAdd: 0.5 })
 ]);
 
 export function eligibleItems(health, maxHealth) {

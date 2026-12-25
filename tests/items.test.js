@@ -19,8 +19,8 @@ test('starter and every other completed round yield a reward before the final ro
 });
 
 test('offers draw three unique eligible items and allow duplicates across offers', () => {
-  assert.equal(ITEMS.length, 10);
-  assert.equal(new Set(ITEMS.map(item => item.id)).size, 10);
+  assert.equal(ITEMS.length, 13);
+  assert.equal(new Set(ITEMS.map(item => item.id)).size, ITEMS.length);
   const state = take(run(), 'vip_ticket');
   for (let i = 0; i < 50; i++) {
     const ids = rewardChoices(state).map(item => item.id);
@@ -35,6 +35,12 @@ test('offers draw three unique eligible items and allow duplicates across offers
     const ids = rewardChoices(injured).map(item => item.id);
     assert.ok(ids.includes('popcorn'));
     assert.ok(ids.includes('directors_cut'));
+
+    const newItems = ['burning_ticket', 'large_cola', 'directors_clapper'];
+    const stocked = take(run(70), ...newItems);
+    const draws = [0, 1.5 / 12, 2.5 / 11];
+    Math.random = () => draws.shift() ?? 0.999;
+    assert.deepEqual(rewardChoices(stocked).map(item => item.id), newItems);
   } finally {
     Math.random = random;
   }
@@ -120,6 +126,94 @@ test('score categories multiply, rounding occurs once and a new run restores bas
   const extended = take(run(), 'directors_cut', 'golden_ticket');
   assert.equal(resolveRound(extended, true, 16000, roundDurationMs(extended.inventory)).earned, 2);
   const clean = run();
-  assert.deepEqual(clean.inventory, { counts: {}, streakBonusHundredths: 0 });
+  assert.deepEqual(clean.inventory, { counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0 });
   assert.equal(resolveRound(clean, true, fast).earned, 5000);
+  assert.equal(roundDurationMs(clean.inventory), 15000);
+  assert.equal(skipRound(clean).health, 80);
+});
+
+test('clapper counts only answers after pickup, stacks healing mid-streak and caps HP at the VIP maximum', () => {
+  const correct = state => resolveRound(state, true, 500);
+  let state = take(correct(correct(run(50))), 'directors_clapper', 'vip_ticket');
+  state = correct(correct(state));
+  assert.equal(state.health, 60);
+  state = correct(state);
+  assert.equal(state.health, 75);
+
+  state = correct(correct(state));
+  assert.equal(state.health, 75);
+  state = correct(take(state, 'directors_clapper'));
+  assert.equal(state.health, 105);
+  state = correct(correct(correct(state)));
+  assert.equal(state.health, 110);
+  assert.equal(state.inventory.healingStreak, 0);
+});
+
+test('each type of mistake resets the clapper streak even when a shield absorbs damage', () => {
+  const correct = state => resolveRound(state, true, 500);
+  const onStreak = correct(correct(take(run(60), 'directors_clapper', 'second_take')));
+  for (const miss of [state => resolveRound(state, false, 500),
+    state => resolveRound(state, true, roundDurationMs(state.inventory)), skipRound]) {
+    let state = miss(onStreak);
+    assert.equal(state.health, 60);
+    assert.equal(state.inventory.healingStreak, 0);
+    state = correct(correct(state));
+    assert.equal(state.health, 60);
+    assert.equal(correct(state).health, 75);
+  }
+});
+
+test('clapper healing affects adrenaline from the next answer onwards', () => {
+  const correct = state => resolveRound(state, true, 500);
+  const state = correct(correct(correct(take(run(10), 'directors_clapper', 'adrenaline'))));
+  assert.equal(state.earned, 10000);
+  assert.equal(state.health, 25);
+  assert.equal(correct(state).earned, 5000);
+});
+
+test('cola grants one second per held copy after every kind of mistake and keeps the existing score curve', () => {
+  const initial = take(run(), 'large_cola', 'large_cola', 'burning_ticket', 'second_take');
+  assert.equal(roundDurationMs(initial.inventory), 15000);
+  for (const miss of [state => resolveRound(state, false, 500),
+    state => resolveRound(state, true, roundDurationMs(state.inventory)), skipRound]) {
+    const state = miss(initial);
+    assert.equal(state.health, 100);
+    assert.equal(roundDurationMs(state.inventory), 17000);
+    assert.equal(roundDurationMs(miss(state).inventory), 17000);
+    assert.equal(resolveRound(state, true, 8000).earned, pointsForElapsed(8000) * 2);
+    const late = resolveRound(state, true, 16999);
+    assert.equal(late.valid, true);
+    assert.equal(late.earned, 2);
+    assert.equal(roundDurationMs(late.inventory), 15000);
+    assert.equal(resolveRound(state, true, 17000).valid, false);
+  }
+});
+
+test('cola adds a full second after other timer modifiers and queues it using copies held at the mistake', () => {
+  const state = take(run(), 'large_cola', 'directors_cut', 'race_against_time');
+  const normal = roundDurationMs(state.inventory);
+  const afterSkip = take(skipRound(state), 'large_cola');
+  assert.equal(roundDurationMs(afterSkip.inventory), normal + 1000);
+  assert.equal(roundDurationMs(skipRound(afterSkip).inventory), normal + 2000);
+  assert.equal(roundDurationMs(take(skipRound(run()), 'large_cola').inventory), 15000);
+});
+
+test('burning tickets stack additive score and base mistake damage while shields still absorb the full hit', () => {
+  let state = run();
+  for (const count of [1, 2, 3]) {
+    state = take(state, 'burning_ticket');
+    assert.equal(resolveRound(state, true, 500).earned, 5000 * (1 + count));
+    const health = 100 - (20 + 10 * count);
+    assert.equal(resolveRound(state, false, 500).health, health);
+    assert.equal(resolveRound(state, true, RULES.roundMs).health, health);
+    assert.equal(skipRound(state).health, health);
+  }
+  const shielded = skipRound(take(state, 'second_take'));
+  assert.equal(shielded.health, 100);
+  assert.equal(shielded.inventory.counts.second_take, undefined);
+  assert.equal(skipRound(skipRound(shielded)).health, 0);
+
+  const combined = take(state, 'devils_deal', 'golden_ticket', 'premiere', 'race_against_time');
+  assert.equal(combined.health, 50);
+  assert.equal(resolveRound(combined, true, 500).earned, 67500);
 });

@@ -281,7 +281,7 @@ function settle(correct, elapsed, skipped = false) {
   const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
   const damage = previousHealth - state.health;
   const details = valid
-    ? '+' + fmt(earned) + ' очков'
+    ? '+' + fmt(earned) + ' очков' + (damage < 0 ? ' · +' + fmt(-damage) + ' HP' : '')
     : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details);
   feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });

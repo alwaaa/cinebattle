@@ -270,7 +270,7 @@ function settle(correct, elapsed, skipped = false) {
   if (!valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
-  $('round-result').className = 'round-result ' + (showGameOver ? 'bad' : outcome);
+  $('round-result').className = 'round-result ' + (showGameOver ? 'bad game-over' : outcome);
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = currentRound.title;

@@ -337,6 +337,16 @@ input::placeholder { color: var(--muted); }
 .round-result.bad { color: var(--red); }
 .feedback-game-over { display: block; margin-top: 6px; color: var(--muted); }
 #show-results { margin-top: 8px; }
+.round-result.game-over:has(#feedback:not(:empty)) {
+  width: min(760px, calc(100% - 24px));
+  padding: clamp(20px, 4vw, 36px) clamp(16px, 4vw, 40px);
+}
+.game-over .feedback-game-over {
+  margin-top: 12px;
+  font-size: clamp(18px, 2.5vw, 24px);
+  font-weight: 700;
+}
+.game-over #show-results { margin-top: 24px; }
 .feedback-title {
   display: block;
   margin-block: 3px;

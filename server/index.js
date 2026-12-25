@@ -12,6 +12,7 @@ import { loadLocalEnv } from './env.js';
 import { RULES } from '../rules.js';
 import { createRateLimiter } from './rate-limit.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
+import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode } from '../src/game-modes.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -20,6 +21,12 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 function json(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
+}
+
+function leaderboardEntry({ nickname, score, health, completedRounds }, mode) {
+  const entry = { nickname, score, health };
+  if (mode === ENDLESS_MODE.id && completedRounds != null) entry.completedRounds = completedRounds;
+  return entry;
 }
 
 async function readJson(req) {
@@ -87,10 +94,11 @@ export function createAppServer({
           return json(res, 200, {
             ...result,
             ...(url.searchParams.has('mode') ? { gameMode: mode } : {}),
-            entries: result.entries.map(({ nickname, score, health }) => ({ nickname, score, health }))
+            entries: result.entries.map(entry => leaderboardEntry(entry, mode))
           });
         }
-        return json(res, 200, rankResults(await store.list(mode)).slice(0, LEADERBOARD_LIMIT).map(({ nickname, score, health }) => ({ nickname, score, health })));
+        const entries = rankResults(await store.list(mode)).slice(0, LEADERBOARD_LIMIT);
+        return json(res, 200, entries.map(entry => leaderboardEntry(entry, mode)));
       }
       if (path === '/api/results' && req.method === 'POST') {
         let result;

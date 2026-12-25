@@ -51,7 +51,7 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
       await initialize();
       const { rows } = await pool.query(`
         WITH top AS (
-          SELECT id, nickname, score, health, created_at FROM game_results
+          SELECT id, nickname, score, health, completed_rounds, created_at FROM game_results
           WHERE mode = $4
           ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1
         ), bounds AS (
@@ -61,7 +61,7 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
           LIMIT $2::int OFFSET (SELECT (least($3::int, greatest(1, ceil(total::numeric / $2::int)::int)) - 1) * $2::int FROM bounds)
         )
         SELECT total, coalesce((SELECT json_agg(json_build_object(
-          'nickname', nickname, 'score', score::text, 'health', health
+          'nickname', nickname, 'score', score::text, 'health', health, 'completedRounds', completed_rounds
         ) ORDER BY score DESC, health DESC, created_at ASC, id ASC) FROM selected), '[]'::json) AS entries
         FROM bounds
       `, [LEADERBOARD_LIMIT, PAGE_SIZE, page, mode]);

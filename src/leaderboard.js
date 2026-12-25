@@ -1,11 +1,13 @@
 import { getLeaderboard, LeaderboardModeUnavailableError } from './results-api.js';
 import { PAGE_SIZE } from './leaderboard-pages.js';
 import { CLASSIC_MODE } from './classic-mode.js';
+import { ENDLESS_MODE } from './endless-mode.js';
 
 export function createLeaderboard({ showScreen }) {
   const section = document.getElementById('leaderboard');
   const status = section.querySelector('[role="status"]');
   const body = section.querySelector('tbody');
+  const runStat = section.querySelector('#leaderboard-run-stat');
   const scope = section.querySelector('#leaderboard-scope');
   const previous = section.querySelector('#previous-page');
   const next = section.querySelector('#next-page');
@@ -17,7 +19,10 @@ export function createLeaderboard({ showScreen }) {
   async function open(requestedPage = 1) {
     showScreen('leaderboard');
     const current = ++version;
+    const endless = gameMode === ENDLESS_MODE.id;
+    const format = new Intl.NumberFormat('ru-RU');
     body.replaceChildren();
+    runStat.textContent = endless ? 'Раунд' : 'Здоровье';
     scope.textContent = '';
     previous.disabled = true;
     next.disabled = true;
@@ -36,7 +41,12 @@ export function createLeaderboard({ showScreen }) {
         : 'Топ-100 результатов всех игроков.';
       entries.forEach((entry, index) => {
         const row = document.createElement('tr');
-        for (const value of [(page - 1) * PAGE_SIZE + index + 1, entry.nickname, new Intl.NumberFormat('ru-RU').format(entry.score), entry.health + ' HP']) {
+        const { completedRounds, nickname, score, health } = entry;
+        const round = Number.isSafeInteger(completedRounds) && completedRounds > 0
+          ? format.format(completedRounds)
+          : '—';
+        const values = [(page - 1) * PAGE_SIZE + index + 1, nickname, format.format(score), endless ? round : health + ' HP'];
+        for (const value of values) {
           const cell = document.createElement('td');
           cell.textContent = value;
           row.append(cell);

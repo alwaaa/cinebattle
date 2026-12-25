@@ -111,8 +111,11 @@ test('JSON-лидерборд разделяет режимы до топ-100 и
   const endless = await (await board('?mode=endless&page=1')).json();
   assert.equal(endless.gameMode, 'endless');
   assert.equal(endless.pages, 5);
-  assert.equal(endless.entries[0].score, score);
-  assert.equal((await (await board('?mode=endless')).json()).length, 100);
+  assert.deepEqual(endless.entries[0], { nickname: sample.nickname, score, health: 0, completedRounds: 17 });
+  assert.equal(endless.entries[1].completedRounds, 20);
+  const unpaged = await (await board('?mode=endless')).json();
+  assert.equal(unpaged.length, 100);
+  assert.deepEqual(unpaged.slice(0, 20), endless.entries);
   assert.equal((await board('?mode=unknown')).status, 400);
   const entries = JSON.parse(await readFile(dataFile, 'utf8'));
   assert.deepEqual(entries[0], legacy);

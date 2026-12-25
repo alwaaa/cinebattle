@@ -63,8 +63,9 @@ test('pg bigint stays exact on insert and both API leaderboard queries', async t
     }
     if (sql.includes('WITH top')) {
       assert.match(sql, /WHERE mode = \$4\s+ORDER BY/);
+      assert.match(sql, /'completedRounds', completed_rounds/);
       assert.deepEqual(params, [100, 20, 1, 'endless']);
-      const entries = pg.types.getTypeParser(114)(JSON.stringify([{ nickname, score: storedScore, health: 0 }]));
+      const entries = pg.types.getTypeParser(114)(JSON.stringify([{ nickname, score: storedScore, health: 0, completedRounds: 17 }]));
       return { rows: [{ total: 1, entries }] };
     }
     if (sql.includes('SELECT id,')) {
@@ -89,7 +90,7 @@ test('pg bigint stays exact on insert and both API leaderboard queries', async t
   assert.equal(response.status, 201);
   const unpaged = await (await fetch(base + '/api/leaderboard?mode=endless')).json();
   const paged = await (await fetch(base + '/api/leaderboard?mode=endless&page=1')).json();
-  assert.deepEqual(unpaged, [{ nickname, score, health: 0 }]);
+  assert.deepEqual(unpaged, [{ nickname, score, health: 0, completedRounds: 17 }]);
   assert.deepEqual(paged.entries, unpaged);
   assert.equal(paged.gameMode, 'endless');
 });

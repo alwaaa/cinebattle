@@ -31,7 +31,21 @@ export const ITEMS = Object.freeze([
   item('large_cola', '🥤', 'Большая кола', 'После неправильного ответа следующий раунд длится на 1 секунду дольше.',
     { mistakeTimeAddMs: 1000 }),
   item('burning_ticket', '🔥', 'Горящий билет', '+1 к множителю очков, но получаемый за ошибки урон увеличивается на 50%.',
-    { scoreAdd: 1, mistakeDamageAdd: 0.5 })
+    { scoreAdd: 1, mistakeDamageAdd: 0.5 }),
+  item('full_house', '🎭', 'Аншлаг', '+0,75 к множителю очков при полном здоровье.',
+    { fullHealthScoreAdd: 0.75 }),
+  item('stunt_double', '🤸', 'Каскадёр', 'При смертельном уроне оставляет 1 HP и расходует один заряд.',
+    { lethalGuard: 1 }),
+  item('post_credits', '🎞️', 'Сцена после титров', '+100% очков за правильный ответ в каждом пятом раунде.',
+    { periodicScore: 1, roundInterval: 5 }),
+  item('energy_drink', '🔋', 'Энергетик', 'Правильный ответ быстрее 3 секунд восстанавливает 5 HP.',
+    { fastHeal: 5, thresholdMs: 3000 }),
+  item('sequel', '🔁', 'Сиквел', '+0,75 к множителю очков, если предыдущий фильм угадан быстрее 3 секунд.',
+    { previousFastScoreAdd: 0.75, thresholdMs: 3000 }),
+  item('low_budget', '💸', 'Низкобюджетное кино', 'Вдвое снижает урон за ошибки и уменьшает получаемые очки на 25%. Можно взять один раз.',
+    { mistakeDamageFactor: 0.5, scoreFactor: 0.75, unique: true }),
+  item('hero_return', '🦸', 'Возвращение героя', '+75% очков за правильный ответ сразу после ошибки, пропуска или истечения времени.',
+    { previousFailureScore: 0.75 })
 ]);
 
 export function eligibleItems(health, maxHealth, context = {}) {

@@ -44,6 +44,8 @@ test('проверка результата и сортировка', () => {
 test('граница очков учитывает пять наград, стаки и сильные сочетания предметов', () => {
   const maxScore = maxRunScore();
   assert.equal(maxScore, 455000);
+  // The fifth-round bonus raises the bound when round five is the finale.
+  assert.equal(maxRunScore({ rounds: 5, rewardEvery: 2 }), 125000);
   assert.equal(validateResult({ ...sample, score: maxScore, health: 0 }).score, maxScore);
   assert.throws(() => validateResult({ ...sample, score: maxScore + 1 }));
 
@@ -67,6 +69,21 @@ test('граница очков учитывает пять наград, ста
   assert.equal(validateResult(result).score, state.score);
 });
 
+test('классический валидатор принимает результаты с новыми условными бонусами', () => {
+  const rewards = ['post_credits', 'hero_return', 'full_house', 'sequel', 'premiere'];
+  let state = { health: 100, maxHealth: 100, score: 0, correct: 0, inventory: createInventory() };
+  for (let roundNumber = 1; roundNumber <= 10; roundNumber++) {
+    if (roundNumber % 2 === 1) {
+      state = acquireItem(state, ITEMS.find(item => item.id === rewards[(roundNumber - 1) / 2]));
+    }
+    state = resolveRound(state, roundNumber !== 4, 500, undefined, { roundNumber });
+    if (roundNumber === 5) assert.equal(state.earned, 13750);
+    if (roundNumber === 10) assert.equal(state.earned, 26250);
+  }
+  const result = { ...sample, mode: 'classic', completedRounds: 10, score: state.score, health: state.health };
+  assert.equal(validateResult(result).score, state.score);
+});
+
 test('проверка типов, корректности Unicode и точного формата идентификатора', () => {
   for (const patch of [
     { nickname: {} }, { nickname: '\ud800' }, { nickname: 'a\u0000' }, { nickname: 'a'.repeat(25) },
@@ -78,8 +95,8 @@ test('проверка типов, корректности Unicode и точн�
 
 test('валидатор различает ограничения режимов и принимает старые записи без числа раундов', () => {
   const classic = { ...sample, mode: 'classic', completedRounds: 10 };
-  const endless = { ...sample, mode: 'endless', completedRounds: 16, health: 0, score: 455001 };
-  assert.equal(validateResult(endless).score, 455001);
+  const endless = { ...sample, mode: 'endless', completedRounds: 16, health: 0, score: maxRunScore() + 1 };
+  assert.equal(validateResult(endless).score, endless.score);
   assert.equal(validateResult(classic).completedRounds, 10);
   assert.equal(validateResult(sample).mode, 'classic');
   assert.equal(Object.hasOwn(validateResult(sample), 'completedRounds'), false);

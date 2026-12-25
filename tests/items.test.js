@@ -19,7 +19,7 @@ test('starter and every other completed round yield a reward before the final ro
 });
 
 test('offers draw three unique eligible items and allow duplicates across offers', () => {
-  assert.equal(ITEMS.length, 13);
+  assert.equal(ITEMS.length, 20);
   assert.equal(new Set(ITEMS.map(item => item.id)).size, ITEMS.length);
   const state = take(run(), 'vip_ticket');
   for (let i = 0; i < 50; i++) {
@@ -36,11 +36,11 @@ test('offers draw three unique eligible items and allow duplicates across offers
     assert.ok(ids.includes('popcorn'));
     assert.ok(ids.includes('directors_cut'));
 
-    const newItems = ['burning_ticket', 'large_cola', 'directors_clapper'];
-    const stocked = take(run(70), ...newItems);
-    const draws = [0, 1.5 / 12, 2.5 / 11];
+    const repeatedItems = ['burning_ticket', 'large_cola', 'directors_clapper'];
+    const stocked = take(run(70), ...repeatedItems);
+    const draws = [...Array(ITEMS.length - 13).fill(0.999), 0, 1.5 / 12, 2.5 / 11];
     Math.random = () => draws.shift() ?? 0.999;
-    assert.deepEqual(rewardChoices(stocked).map(item => item.id), newItems);
+    assert.deepEqual(rewardChoices(stocked).map(item => item.id), repeatedItems);
   } finally {
     Math.random = random;
   }
@@ -126,7 +126,9 @@ test('score categories multiply, rounding occurs once and a new run restores bas
   const extended = take(run(), 'directors_cut', 'golden_ticket');
   assert.equal(resolveRound(extended, true, 16000, roundDurationMs(extended.inventory)).earned, 2);
   const clean = run();
-  assert.deepEqual(clean.inventory, { counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0 });
+  assert.deepEqual(clean.inventory, {
+    counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0, previousRound: null
+  });
   assert.equal(resolveRound(clean, true, fast).earned, 5000);
   assert.equal(roundDurationMs(clean.inventory), 15000);
   assert.equal(skipRound(clean).health, 80);

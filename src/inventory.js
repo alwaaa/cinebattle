@@ -2,7 +2,7 @@ import { ITEMS } from './items.js';
 import { ITEM_EVENTS, processItemEvent } from './item-effects.js';
 
 export function createInventory() {
-  return { counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0 };
+  return { counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0, previousRound: null };
 }
 
 export function acquireItem(state, item, context = {}) {
@@ -18,7 +18,8 @@ export function inventoryEntries(inventory) {
 
 function dispatch(event, inventory, context) {
   const state = context.state && { ...context.state, inventory };
-  return processItemEvent(event, { ...context, state, inventory, entries: inventoryEntries(inventory) });
+  const roundNumber = context.roundNumber ?? (inventory.previousRound?.roundNumber ?? 0) + 1;
+  return processItemEvent(event, { ...context, roundNumber, state, inventory, entries: inventoryEntries(inventory) });
 }
 
 export function roundModifiers(inventory, context = {}) {

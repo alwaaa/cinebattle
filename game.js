@@ -108,7 +108,7 @@ function hud() {
   $('score').textContent = fmt(state.score);
   const roundNumber = completedRounds + (phase === 'feedback' ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
-  const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber, mode });
+  const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
   $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
   renderInventory($('inventory'), state.inventory, modifiers);
 }
@@ -259,7 +259,7 @@ function settle(correct, elapsed, skipped = false) {
   const result = resolveRound(state, !skipped && correct, elapsed, durationMs, {
     roundNumber: completedRounds + 1, mode, outcome: skipped ? 'skip' : timeout ? 'timeout' : correct ? 'correct' : 'mistake'
   });
-  const { valid, earned, ...nextState } = result;
+  const { valid, earned, damageFeedback, ...nextState } = result;
   state = nextState;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
   if (results) results[completedRounds] = outcome;
@@ -279,10 +279,20 @@ function settle(correct, elapsed, skipped = false) {
   title.textContent = currentRound.title;
   const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
   const damage = previousHealth - state.health;
-  const details = valid
-    ? '+' + fmt(earned) + ' очков' + (damage < 0 ? ' · +' + fmt(-damage) + ' HP' : '')
-    : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
-  feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details);
+  const details = [];
+  if (valid) {
+    details.push('+' + fmt(earned) + ' очков');
+    if (damage < 0) details.push('+' + fmt(-damage) + ' HP');
+  } else if (damageFeedback?.shielded) {
+    details.push('Второй дубль защитил от урона');
+  } else {
+    if (damage > 0) details.push('−' + fmt(damage) + ' HP');
+    if (damageFeedback?.reducedDamage !== undefined) {
+      details.push('Низкобюджетное кино снизило урон до ' + fmt(damageFeedback.reducedDamage) + ' HP');
+    }
+    if (damageFeedback?.survived) details.push('Каскадёр спас от смертельного урона');
+  }
+  feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details.join(' · '));
 
   if (showGameOver) {
     const notice = document.createElement('span');

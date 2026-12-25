@@ -16,6 +16,13 @@ const itemPaths = new Map([
   ['directors_clapper', 'M3 10h18v11H3V10Zm0 0L2 6l17-4 1 4L3 10Zm3-5 3 3m4-5 3 3m-4 8v4m-2-2h4'],
   ['large_cola', 'M5 8h14l-2 13H7L5 8ZM4 8h16m-9 0 2-5 4-1M6 13h12'],
   ['burning_ticket', 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V7Zm9 8c-2 0-3-2-1-3l1-3 2 3c1 2 0 3-2 3Z'],
+  ['full_house', 'M3 5h18v5H3zM4 20v-3a2 2 0 0 1 4 0v3m2 0v-3a2 2 0 0 1 4 0v3m2 0v-3a2 2 0 0 1 4 0v3M3 20h18'],
+  ['stunt_double', 'M4 15v-3a8 8 0 0 1 16 0v5h-6l-3 3H7l-3-5Zm16-3h-7l-3 3h10'],
+  ['post_credits', 'M4 3h16v18H4zM7 3v18m10-18v18M4 8h3m10 0h3M4 16h3m10 0h3m-10-6h4m-4 4h4'],
+  ['energy_drink', 'M8 3h8l2 4v13l-2 1H8l-2-1V7l2-4ZM6 7h12M6 18h12m-5-9-3 4h4l-3 3'],
+  ['sequel', 'm16 3 4 4-4 4m4-4H8a4 4 0 0 0-4 4m4 10-4-4 4-4m-4 4h12a4 4 0 0 0 4-4'],
+  ['low_budget', 'M4 6h16l1 14H3L4 6Zm4 0V5a4 4 0 0 1 8 0v1m-7 7h6'],
+  ['hero_return', 'M3 16c1-5 5-7 9-7V4l8 7-8 7v-5c-4 0-7 1-9 3Zm1 3h3m-1 2h3'],
 ]);
 
 function label(tag, text, className) {
@@ -63,11 +70,12 @@ export function renderInventory(section, inventory, mods) {
   section.querySelector('.inventory-items').replaceChildren(...entries.map(({ item, count }) => {
     const details = document.createElement('details');
     const summary = document.createElement('summary');
-    const countLabel = item.effects.shield ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
+    const hasCharges = item.effects.shield || item.effects.lethalGuard;
+    const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
     summary.setAttribute('aria-label', `${item.name}. ${countLabel}`);
     summary.title = item.name;
     summary.append(icon(item));
-    if (count > 1 || item.effects.shield) summary.append(label('span', '×' + count));
+    if (count > 1 || hasCharges) summary.append(label('span', '×' + count));
     const description = label('div', item.description, 'inventory-description');
     description.prepend(label('strong', item.name));
     details.append(summary, description);
@@ -77,6 +85,7 @@ export function renderInventory(section, inventory, mods) {
   const bonuses = [];
   if (mods.streakScore > 0) bonuses.push('Серия +' + number.format(mods.streakScore));
   if (mods.lowHealthScore > 1) bonuses.push('Адреналин ×' + number.format(mods.lowHealthScore));
-  if (mods.otherScore > 1) bonuses.push('Гонка со временем ×' + number.format(mods.otherScore));
+  if (mods.otherScore > 1) bonuses.push('Бонус к очкам ×' + number.format(mods.otherScore));
+  if (mods.scoreFactor < 1) bonuses.push('Штраф к очкам ×' + number.format(mods.scoreFactor));
   section.querySelector('.inventory-bonuses').textContent = bonuses.join(' · ');
 }

@@ -57,7 +57,15 @@ button:disabled { opacity: .52; cursor: default; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.shell { width: min(1120px, 100% - 48px); margin-inline: auto; }
+.shell {
+  width: min(1120px, 100% - 48px);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+}
+.shell > section { width: 100%; margin-bottom: 24px; }
 .top {
   min-height: 70px;
   display: flex;
@@ -243,7 +251,7 @@ input::placeholder { color: var(--muted); }
 .rules div + div { border-left: 1px solid var(--line); }
 .rules strong { color: var(--pink); font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
 .rules span { color: var(--muted); font-size: 12px; }
-#game { max-width: 940px; margin: clamp(16px, 3vh, 32px) auto 0; }
+#game { width: 100%; max-width: 940px; margin: clamp(16px, 3vh, 32px) auto 24px; }
 .hud {
   display: grid;
   grid-template-columns: 1.55fr .75fr 1fr 1fr;
@@ -565,7 +573,44 @@ input::placeholder { color: var(--muted); }
 #retry-save { margin-bottom: 10px; }
 .finish .primary, #finish-home { width: 100%; }
 #finish-home { margin-top: 9px; }
-footer { margin: 24px 0 18px; padding-top: 13px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+footer {
+  margin: auto 0 18px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Grow the game only when the page has room in both dimensions. */
+@media (min-width: 1200px) and (min-height: 1100px),
+       (min-width: 2100px) and (min-height: 1000px) {
+  .shell { width: min(1360px, 100% - 80px); }
+  #game {
+    max-width: 1140px;
+    margin-top: clamp(34px, 4vh, 56px);
+  }
+  .hud { padding-block: 12px; }
+  .metric { padding: 8px clamp(20px, 1.8vw, 28px); }
+  #reward {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-height: clamp(580px, 49vh, 740px);
+    margin-top: 22px;
+    padding: clamp(52px, 4.6vh, 72px);
+  }
+  #reward h1 { font-size: clamp(48px, 3.8vh, 58px); }
+  .reward-choices { column-gap: clamp(18px, 1.6vw, 28px); }
+  .item-card { padding: clamp(30px, 2.8vh, 42px) clamp(20px, 1.7vw, 28px); }
+  .item-card strong { font-size: clamp(19px, 1.6vw, 23px); }
+  .item-card .item-icon {
+    width: clamp(96px, 7.5vh, 112px);
+    font-size: clamp(48px, 4.1vh, 60px);
+  }
+  .item-card .item-description {
+    padding: clamp(14px, 1.4vh, 20px);
+    font-size: clamp(18px, 1.4vw, 21px);
+  }
+}
 
 @media (max-width: 650px) {
   .shell { width: calc(100% - 28px); }

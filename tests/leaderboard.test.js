@@ -110,7 +110,7 @@ test('валидатор различает ограничения режимо�
   }
 });
 
-test('JSON-лидерборд разделяет режимы до топ-100 и сохраняет большой счёт точно', async t => {
+test('JSON-рейтинг разделяет режимы до топ-100 и сохраняет большой счёт точно', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'cinebattle-'));
   const dataFile = join(dir, 'results.json');
   const legacy = { ...sample, createdAt: '2026-01-01' };

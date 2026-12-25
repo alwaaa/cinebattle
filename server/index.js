@@ -134,7 +134,7 @@ export function createAppServer({
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   loadLocalEnv();
   if (process.env.RENDER && !process.env.DATABASE_URL) {
-    throw new Error('Для общего лидерборда на Render требуется DATABASE_URL.');
+    throw new Error('Для общего рейтинга на Render требуется DATABASE_URL.');
   }
   const port = Number(process.env.PORT || 8000);
   createAppServer({ databaseUrl: process.env.DATABASE_URL }).listen(port, () => console.log('Cinebattle: http://localhost:' + port));

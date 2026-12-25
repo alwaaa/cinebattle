@@ -322,7 +322,7 @@ const resultQueue = createResultQueue({
     if (id !== finishedResultId) return;
     const messages = {
       sending: 'Сохраняем результат…',
-      saved: 'Результат сохранён в лидерборде.',
+      saved: 'Результат сохранён в рейтинге.',
       local: 'Результат сохранён в этом браузере.',
       rejected: 'Сервер отклонил результат как некорректный.',
       queued: durable

@@ -1,3 +1,5 @@
+import { ITEM_EVENTS, processItemEvent } from './item-effects.js';
+
 function item(id, icon, name, description, effects) {
   return Object.freeze({ id, icon, name, description, effects: Object.freeze(effects) });
 }
@@ -32,6 +34,8 @@ export const ITEMS = Object.freeze([
     { scoreAdd: 1, mistakeDamageAdd: 0.5 })
 ]);
 
-export function eligibleItems(health, maxHealth) {
-  return ITEMS.filter(({ effects }) => !effects.heal || health < maxHealth);
+export function eligibleItems(health, maxHealth, context = {}) {
+  return ITEMS.filter(item => processItemEvent(ITEM_EVENTS.REWARD, {
+    ...context, health, maxHealth, entries: [{ item, count: 1 }]
+  }));
 }

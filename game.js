@@ -108,7 +108,7 @@ function hud() {
   $('score').textContent = fmt(state.score);
   const roundNumber = completedRounds + (phase === 'feedback' ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
-  const modifiers = itemModifiers(state.inventory, state.health);
+  const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber, mode });
   $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
   renderInventory($('inventory'), state.inventory, modifiers);
 }
@@ -178,7 +178,8 @@ function openReward() {
   if (lastRewardRound === completedRounds) return;
   lastRewardRound = completedRounds;
   phase = 'reward';
-  const offer = rewardChoices(state);
+  const context = { roundNumber: completedRounds + 1, mode };
+  const offer = rewardChoices(state, context);
   reward = offer;
   setAnswerEnabled(false);
   $('round-view').hidden = true;
@@ -190,7 +191,7 @@ function openReward() {
     reward = null;
     for (const card of choices.children) card.disabled = true;
     const previousHealth = state.health;
-    state = acquireItem(state, item);
+    state = acquireItem(state, item, context);
     $('reward').hidden = true;
     choices.replaceChildren();
     nextRound();
@@ -224,7 +225,7 @@ async function nextRound() {
   currentRound = round;
   $('frame-wait').hidden = true;
   phase = 'presenting';
-  durationMs = roundDurationMs(state.inventory);
+  durationMs = roundDurationMs(state.inventory, { state, roundNumber: completedRounds + 1, mode });
   hud();
   paintDots();
   $('round-view').hidden = false;
@@ -255,7 +256,9 @@ function settle(correct, elapsed, skipped = false) {
   const timeout = elapsed >= durationMs;
   skipped &&= !timeout;
   const previousHealth = state.health;
-  const result = resolveRound(state, !skipped && correct, elapsed, durationMs);
+  const result = resolveRound(state, !skipped && correct, elapsed, durationMs, {
+    roundNumber: completedRounds + 1, mode, outcome: skipped ? 'skip' : timeout ? 'timeout' : correct ? 'correct' : 'mistake'
+  });
   const { valid, earned, ...nextState } = result;
   state = nextState;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';

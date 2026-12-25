@@ -1,7 +1,7 @@
 import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
-import { RULES, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
+import { RULES, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
 import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
@@ -255,15 +255,14 @@ function settle(correct, elapsed, skipped = false) {
   const timeout = elapsed >= durationMs;
   skipped &&= !timeout;
   const previousHealth = state.health;
-  const result = skipped
-    ? { ...skipRound(state), valid: false, earned: 0 }
-    : resolveRound(state, correct, elapsed, durationMs);
+  const result = resolveRound(state, !skipped && correct, elapsed, durationMs);
   const { valid, earned, ...nextState } = result;
   state = nextState;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
   if (results) results[completedRounds] = outcome;
   completedRounds++;
   const finished = isRunFinished(state.health, completedRounds, mode);
+  const showGameOver = finished && !valid;
   if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
   hud();
@@ -271,7 +270,7 @@ function settle(correct, elapsed, skipped = false) {
   if (!valid) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
-  $('round-result').className = 'round-result ' + outcome;
+  $('round-result').className = 'round-result ' + (showGameOver ? 'bad' : outcome);
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = currentRound.title;
@@ -282,7 +281,7 @@ function settle(correct, elapsed, skipped = false) {
     : damage ? '−' + damage + ' здоровья' : 'Второй дубль защитил от урона';
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details);
 
-  if (finished && !valid) {
+  if (showGameOver) {
     const notice = document.createElement('span');
     notice.className = 'feedback-game-over';
     notice.textContent = 'Игра окончена';

@@ -1,5 +1,7 @@
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { CLASSIC_MODE } from '../src/classic-mode.js';
+import { resultMode } from '../src/game-modes.js';
 
 export function createResultStore(file) {
   let queue = Promise.resolve();
@@ -8,7 +10,10 @@ export function createResultStore(file) {
     catch (error) { if (error.code === 'ENOENT') return []; throw error; }
   }
   return {
-    async list() { await queue; return read(); },
+    async list(mode = CLASSIC_MODE.id) {
+      await queue;
+      return (await read()).filter(entry => resultMode(entry) === mode);
+    },
     add(result) {
       const operation = queue.then(async () => {
         const entries = await read();

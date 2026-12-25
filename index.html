@@ -88,11 +88,7 @@
                         Принимаются названия на русском и английском.
                     </p>
                 </div>
-                <div class="rules">
-                    <div><strong>10</strong><span>раундов</span></div>
-                    <div><strong>15 с</strong><span>базовое время</span></div>
-                    <div><strong>5</strong><span>выборов предметов</span></div>
-                </div>
+                <p class="home-tagline">Для любителей хардкора</p>
             </section>
             <section id="how-to-play" class="rules-screen" aria-labelledby="rules-title" hidden>
                 <h1 id="rules-title" tabindex="-1">Правила</h1>
@@ -100,15 +96,15 @@
                 <div class="rules-sections">
                     <section class="rules-panel">
                         <h2>Раунды и ответы</h2>
-                        <p>В партии 10 раундов. На каждый даётся 15 секунд базового времени. Вводи название фильма на русском или английском.</p>
+                        <p>В классике до 10 раундов. Бесконечный забег длится, пока есть здоровье. На каждый кадр даётся 15 секунд базового времени. Вводи название фильма на русском или английском.</p>
                     </section>
                     <section class="rules-panel">
                         <h2>Очки и здоровье</h2>
-                        <p>Чем быстрее верный ответ, тем больше очков. Ты начинаешь со 100 HP. Ошибка, пропуск или истечение времени обычно отнимают 20 HP. Партия заканчивается после десятого раунда или когда здоровье падает до нуля.</p>
+                        <p>Чем быстрее верный ответ, тем больше очков. Ты начинаешь со 100 HP. Ошибка, пропуск или истечение времени обычно отнимают 20 HP. При 0 HP партия заканчивается в обоих режимах.</p>
                     </section>
                     <section class="rules-panel rules-panel-items">
                         <h2>Предметы</h2>
-                        <p>Первый предмет выбираешь на нулевом раунде, перед первым кадром. Следующие выборы открываются после 2-го, 4-го, 6-го и 8-го раундов. Каждый раз игра предлагает три случайных предмета, из которых можно взять один.</p>
+                        <p>Первый предмет выбираешь перед первым кадром. Следующие выборы открываются каждые два сыгранных раунда, пока партия продолжается. Каждый раз игра предлагает три случайных предмета, из которых можно взять один.</p>
                         <p>Предметы могут усилить множитель очков, добавить время, восстановить здоровье или защитить от ошибки. Некоторые дают бонус ценой времени или здоровья.</p>
                     </section>
                 </div>
@@ -169,14 +165,14 @@
                     <h1 id="reward-title" tabindex="-1">Выберите предмет</h1>
                     <div id="reward-choices" class="reward-choices"></div>
                 </section>
+                <div id="frame-wait" class="frame-wait" hidden>
+                    <p id="frame-status" role="status"></p>
+                    <button id="retry-frame" class="quiet" type="button" hidden>Повторить загрузку</button>
+                </div>
                 <div id="round-view" hidden>
                     <div class="round-stage">
                         <div class="frame">
-                            <img id="frame" alt="Кадр из загадочного фильма" /><span
-                                id="frame-loading"
-                                hidden
-                                >Загружаем кадр…</span
-                            >
+                            <img id="frame" alt="Кадр из загадочного фильма" />
                         </div>
                         <div class="round-result" role="status" id="feedback"></div>
                     </div>
@@ -232,9 +228,12 @@
                     <span>Набранные очки</span><strong id="end-score">0</strong>
                 </div>
                 <div class="end-stats">
-                    <div>
+                    <div id="end-health-stat">
                         <span>Здоровье</span
                         ><strong id="end-health">100 / 100</strong>
+                    </div>
+                    <div id="end-rounds-stat" hidden>
+                        <span>Сыгранные раунды</span><strong id="end-rounds"></strong>
                     </div>
                     <div>
                         <span>Верные ответы</span
@@ -251,6 +250,10 @@
             <section id="leaderboard" class="leaderboard" hidden>
                 <p class="eyebrow">Общая статистика</p>
                 <h1>Лидерборд</h1>
+                <div class="leaderboard-modes" role="group" aria-label="Режим игры">
+                    <button class="quiet" type="button" data-mode="endless" aria-pressed="false">Бесконечный забег</button>
+                    <button class="quiet" type="button" data-mode="classic" aria-pressed="true">Классика</button>
+                </div>
                 <p id="leaderboard-scope" class="muted"></p>
                 <p role="status" class="muted"></p>
                 <div class="table-wrap">
@@ -287,5 +290,22 @@
                 <span>CineBattle</span>
             </footer>
         </main>
+        <dialog id="mode-dialog" class="player-dialog" aria-labelledby="mode-title">
+            <form method="dialog">
+                <h2 id="mode-title">Выбери режим</h2>
+                <div class="mode-options">
+                    <button class="mode-option mode-option-endless" value="endless" autofocus>
+                        <span>Бесконечный забег <small>До 0 HP</small></span>
+                        <span class="mode-option-symbol" aria-hidden="true">∞</span>
+                    </button>
+                    <button class="mode-option mode-option-classic" value="classic">
+                        <span>Классика <small>(10 раундов)</small></span>
+                    </button>
+                </div>
+                <div class="dialog-actions">
+                    <button class="quiet" value="">Отмена</button>
+                </div>
+            </form>
+        </dialog>
     </body>
 </html>

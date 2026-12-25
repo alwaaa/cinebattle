@@ -165,9 +165,33 @@ test('a static preview still saves results to its local leaderboard', async t =>
   const { createResultQueue, getLeaderboard } = await import('../src/results-api.js?static-preview');
   const pending = createPendingResults();
   pending.add(result('a'));
+  const endless = { ...result('b'), mode: 'endless', completedRounds: 20, score: Number.MAX_SAFE_INTEGER - 2, health: 0 };
+  pending.add(endless);
   await createResultQueue({ pending }).resume();
   const leaderboard = await getLeaderboard();
   assert.equal(leaderboard.mode, 'local');
+  assert.equal(leaderboard.entries.length, 1);
   assert.equal(leaderboard.entries[0].id, result('a').id);
+  const endlessBoard = await getLeaderboard(1, 'endless');
+  assert.equal(endlessBoard.entries.length, 1);
+  assert.equal(endlessBoard.entries[0].score, endless.score);
   assert.deepEqual(pending.list(), []);
+});
+
+test('the browser refuses to display a classic or unlabelled leaderboard under endless', async t => {
+  const window = globalThis.window;
+  globalThis.window = { location: { hostname: 'alwaaa.github.io' } };
+  t.after(() => { globalThis.window = window; });
+  const { getLeaderboard, LeaderboardModeUnavailableError } = await import('../src/results-api.js?leaderboard-modes');
+  const legacy = { entries: [{ nickname: 'Classic', score: 100, health: 80 }], page: 1, pages: 1 };
+  const endless = { entries: [{ nickname: 'Endless', score: 460000, health: 0 }], page: 1, pages: 1, gameMode: 'endless' };
+  const responses = [legacy, legacy.entries, { ...legacy, gameMode: 'classic' }, legacy, endless];
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(responses.shift()));
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(getLeaderboard(1, 'endless'), LeaderboardModeUnavailableError);
+  }
+  assert.deepEqual((await getLeaderboard(1, 'classic')).entries, legacy.entries);
+  assert.deepEqual((await getLeaderboard(1, 'endless')).entries, endless.entries);
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [url] }) => new URL(url).searchParams.get('mode')),
+    ['endless', 'endless', 'endless', 'classic', 'endless']);
 });

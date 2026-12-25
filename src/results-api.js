@@ -1,29 +1,36 @@
 import { createPendingResults, getLocalLeaderboard, saveLocalResult } from './local-results.js';
 import { paginateResults } from './leaderboard-pages.js';
 import { apiBase } from './api-base.js';
+import { CLASSIC_MODE } from './classic-mode.js';
 
 let mode;
+
+export class LeaderboardModeUnavailableError extends Error {}
 
 function request(path, options) {
   return fetch(apiBase(window.location) + path, { ...options, signal: AbortSignal.timeout(30000) });
 }
 
-async function loadLeaderboard(page = 1) {
-  if (mode === 'local') return { ...paginateResults(getLocalLeaderboard(), page), mode };
-  const response = await request('/api/leaderboard?page=' + page);
+async function loadLeaderboard(page = 1, gameMode = CLASSIC_MODE.id) {
+  if (mode === 'local') return { ...paginateResults(getLocalLeaderboard(gameMode), page), mode };
+  const response = await request('/api/leaderboard?' + new URLSearchParams({ page, mode: gameMode }));
   const contentType = response.headers.get('Content-Type') ?? '';
   if (mode === undefined && apiBase(window.location) === '.' && (response.status === 404 || response.status === 405 ||
       (response.ok && contentType.includes('text/html')))) {
     mode = 'local';
-    return { ...paginateResults(getLocalLeaderboard(), page), mode };
+    return { ...paginateResults(getLocalLeaderboard(gameMode), page), mode };
   }
   if (!response.ok) throw new Error('Не удалось загрузить результаты.');
   const result = await response.json();
+  // Older servers ignore the mode parameter and return their classic leaderboard.
+  if ((result?.gameMode ?? CLASSIC_MODE.id) !== gameMode) {
+    throw new LeaderboardModeUnavailableError();
+  }
   if (Array.isArray(result)) {
     mode = 'server';
     return { ...paginateResults(result, page), mode };
   }
-  if (!Array.isArray(result.entries) || !Number.isInteger(result.page) || !Number.isInteger(result.pages)) {
+  if (!Array.isArray(result?.entries) || !Number.isInteger(result.page) || !Number.isInteger(result.pages)) {
     throw new Error('Не удалось прочитать результаты.');
   }
   mode = 'server';

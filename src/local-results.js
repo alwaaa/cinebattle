@@ -1,4 +1,6 @@
 import { rankResults } from './rank-results.js';
+import { CLASSIC_MODE } from './classic-mode.js';
+import { resultMode } from './game-modes.js';
 
 const key = 'cinebattle:results:v1';
 const pendingPrefix = 'cinebattle:pending:v1:';
@@ -21,10 +23,11 @@ export function saveLocalResult(result) {
   localStorage.setItem(key, JSON.stringify(results));
 }
 
-export function getLocalLeaderboard() {
+export function getLocalLeaderboard(mode = CLASSIC_MODE.id) {
   try {
     return rankResults(readResults().filter(entry => typeof entry?.nickname === 'string' &&
-      Number.isFinite(entry.score) && Number.isFinite(entry.health) && typeof entry.createdAt === 'string'));
+      Number.isSafeInteger(entry.score) && Number.isFinite(entry.health) &&
+      typeof entry.createdAt === 'string' && resultMode(entry) === mode));
   }
   catch { return []; }
 }

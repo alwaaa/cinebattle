@@ -1,5 +1,6 @@
-import { getLeaderboard } from './results-api.js';
+import { getLeaderboard, LeaderboardModeUnavailableError } from './results-api.js';
 import { PAGE_SIZE } from './leaderboard-pages.js';
+import { CLASSIC_MODE } from './classic-mode.js';
 
 export function createLeaderboard({ showScreen }) {
   const section = document.getElementById('leaderboard');
@@ -9,6 +10,8 @@ export function createLeaderboard({ showScreen }) {
   const previous = section.querySelector('#previous-page');
   const next = section.querySelector('#next-page');
   const pageNumber = section.querySelector('#page-number');
+  const modeButtons = section.querySelectorAll('[data-mode]');
+  let gameMode = CLASSIC_MODE.id;
   let page = 1;
   let version = 0;
   async function open(requestedPage = 1) {
@@ -22,8 +25,8 @@ export function createLeaderboard({ showScreen }) {
     status.classList.add('leaderboard-loading');
     status.textContent = 'Результаты загружаются';
     try {
-      const { entries, mode, page: currentPage, pages } = await getLeaderboard(requestedPage);
-      if (current !== version) return;
+      const { entries, mode, page: currentPage, pages } = await getLeaderboard(requestedPage, gameMode);
+      if (current !== version || section.hidden) return;
       page = currentPage;
       previous.disabled = page <= 1;
       next.disabled = page >= pages;
@@ -41,11 +44,23 @@ export function createLeaderboard({ showScreen }) {
         body.append(row);
       });
       status.textContent = entries.length ? '' : 'Пока нет результатов. Сыграй первым!';
-    } catch {
-      if (current === version) status.textContent = 'Не удалось загрузить результаты. Попробуй ещё раз.';
+    } catch (error) {
+      if (current !== version || section.hidden) return;
+      status.textContent = error instanceof LeaderboardModeUnavailableError
+        ? 'Сервер пока не отдаёт отдельную таблицу для этого режима.'
+        : 'Не удалось загрузить результаты. Попробуй ещё раз.';
     } finally {
       if (current === version) status.classList.remove('leaderboard-loading');
     }
+  }
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+      if (button.dataset.mode === gameMode) return;
+      gameMode = button.dataset.mode;
+      page = 1;
+      for (const option of modeButtons) option.setAttribute('aria-pressed', String(option === button));
+      void open();
+    });
   }
   document.getElementById('open-leaderboard').addEventListener('click', () => open());
   section.querySelector('#refresh-leaderboard').addEventListener('click', () => open(page));

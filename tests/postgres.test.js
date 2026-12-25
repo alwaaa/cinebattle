@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
+import pg from 'pg';
+import pgUtils from 'pg/lib/utils.js';
 import { createAppServer } from '../server/index.js';
 
 test('database failures are sanitized and later requests can recover', async t => {
@@ -45,4 +47,49 @@ test('database failures are sanitized and later requests can recover', async t =
   assert.ok(logger.mock.calls.every(({ arguments: args }) => args[1] === 'ECONNRESET'));
   await new Promise(resolve => server.close(resolve));
   assert.equal(pool.end.mock.callCount(), 1);
+});
+
+test('pg bigint stays exact on insert and both API leaderboard queries', async t => {
+  const score = Number.MAX_SAFE_INTEGER - 2;
+  const pool = new EventEmitter();
+  const nickname = 'Забег';
+  let storedScore;
+  pool.end = async () => {};
+  pool.query = async (sql, params) => {
+    if (sql.includes('INSERT INTO')) {
+      assert.deepEqual(params.slice(3), [score, 0, 'endless', 17]);
+      storedScore = pgUtils.prepareValue(params[3]);
+      assert.equal(storedScore, String(score));
+    }
+    if (sql.includes('WITH top')) {
+      assert.match(sql, /WHERE mode = \$4\s+ORDER BY/);
+      assert.deepEqual(params, [100, 20, 1, 'endless']);
+      const entries = pg.types.getTypeParser(114)(JSON.stringify([{ nickname, score: storedScore, health: 0 }]));
+      return { rows: [{ total: 1, entries }] };
+    }
+    if (sql.includes('SELECT id,')) {
+      assert.match(sql, /WHERE mode = \$2\s+ORDER BY/);
+      assert.deepEqual(params, [100, 'endless']);
+      return { rows: [{
+        nickname, score: pg.types.getTypeParser(20)(storedScore), health: 0,
+        completed_rounds: pg.types.getTypeParser(20)('17'), created_at: new Date()
+      }] };
+    }
+    return { rows: [] };
+  };
+  const server = createAppServer({ pool });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const response = await fetch(base + '/api/results', {
+    method: 'POST',
+    body: JSON.stringify({ id: 'b'.repeat(32), anonymous: false, nickname, score, health: 0, mode: 'endless', completedRounds: 17 })
+  });
+  assert.equal(response.status, 201);
+  const unpaged = await (await fetch(base + '/api/leaderboard?mode=endless')).json();
+  const paged = await (await fetch(base + '/api/leaderboard?mode=endless&page=1')).json();
+  assert.deepEqual(unpaged, [{ nickname, score, health: 0 }]);
+  assert.deepEqual(paged.entries, unpaged);
+  assert.equal(paged.gameMode, 'endless');
 });

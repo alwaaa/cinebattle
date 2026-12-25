@@ -1,6 +1,7 @@
-import { createClassicRoundSource, fetchMovies } from './src/movie-catalog.js';
+import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
-import { RULES, isRewardRound, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
+import { ENDLESS_MODE } from './src/endless-mode.js';
+import { RULES, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs, skipRound } from './rules.js';
 import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
@@ -48,7 +49,7 @@ const answerHint = 'Принимаются названия на русском 
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
 let startedAt, durationMs, raf, transition, session = 0;
-let phase = 'idle', reward, offeredRounds;
+let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
 let healthAnimation;
 function screen(name) {
@@ -57,21 +58,27 @@ function screen(name) {
   $('restart').hidden = name !== 'game';
 }
 function cancel() {
+  session++;
+  loadingController?.abort();
   phase = 'idle';
   cancelAnimationFrame(raf);
   clearTimeout(transition);
   healthAnimation?.cancel();
   healthAnimation = null;
   reward = null;
-  offeredRounds = new Set();
+  lastRewardRound = undefined;
   roundSource = null;
   currentRound = null;
   $('reward').hidden = true;
   $('reward-choices').replaceChildren();
   $('round-view').hidden = true;
+  $('frame-wait').hidden = true;
   $('frame').removeAttribute('src');
   setAnswerEnabled(false);
-  session++;
+  setStartControls(false);
+}
+function setStartControls(disabled) {
+  for (const id of ['play', 'again', 'open-leaderboard', 'open-rules', 'finish-home']) $(id).disabled = disabled;
 }
 function setAnswerEnabled(enabled) {
   for (const id of ['answer', 'submit', 'skip']) $(id).disabled = !enabled;
@@ -105,6 +112,7 @@ function hud() {
   renderInventory($('inventory'), state.inventory, modifiers);
 }
 function paintDots() {
+  if (!results) return;
   $('dots').replaceChildren(...Array.from({ length: mode.rounds }, (_, i) => {
     const dot = document.createElement('span');
     const active = phase !== 'feedback' && i === completedRounds;
@@ -131,23 +139,26 @@ async function start(selectedMode, createRoundSource) {
   cancel();
   phase = 'loading';
   const token = session;
-  $('play').disabled = true;
-  $('again').disabled = true;
-  $('open-leaderboard').disabled = true;
-  $('open-rules').disabled = true;
-  $('finish-home').disabled = true;
+  loadingController = new AbortController();
+  const { signal } = loadingController;
+  setStartControls(true);
   try {
     $('load-status').dataset.state = 'loading';
     $('load-status').textContent = 'Загружаем кадры…';
-    const movies = await fetchMovies({ signal: AbortSignal.timeout(30000) });
-    const source = await createRoundSource(movies, AbortSignal.timeout(preparationTimeoutMs));
+    const movies = await fetchMovies({ signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) });
+    const sourceSignal = selectedMode === CLASSIC_MODE
+      ? AbortSignal.any([signal, AbortSignal.timeout(preparationTimeoutMs)])
+      : signal;
+    const source = await createRoundSource(movies, sourceSignal);
     if (token !== session) return;
     mode = selectedMode;
     roundSource = source;
     state = { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
     completedRounds = 0;
-    results = [];
-    $('round-total').textContent = ' / ' + mode.rounds;
+    results = mode === CLASSIC_MODE ? [] : null;
+    $('round-total').textContent = results ? ' / ' + mode.rounds : '';
+    $('dots').hidden = !results;
+    $('dots').replaceChildren();
     screen('game');
     delete $('load-status').dataset.state;
     $('load-status').textContent = answerHint;
@@ -159,16 +170,12 @@ async function start(selectedMode, createRoundSource) {
     $('load-status').dataset.state = 'error';
     $('load-status').textContent = 'Каталог или кадры недоступны. Проверь подключение к серверу и попробуй ещё раз.';
   } finally {
-    $('play').disabled = false;
-    $('again').disabled = false;
-    $('open-leaderboard').disabled = false;
-    $('open-rules').disabled = false;
-    $('finish-home').disabled = false;
+    if (token === session) setStartControls(false);
   }
 }
 function openReward() {
-  if (offeredRounds.has(completedRounds)) return;
-  offeredRounds.add(completedRounds);
+  if (lastRewardRound === completedRounds) return;
+  lastRewardRound = completedRounds;
   phase = 'reward';
   const offer = rewardChoices(state);
   reward = offer;
@@ -190,9 +197,31 @@ function openReward() {
   });
   $('reward-title').focus();
 }
-function nextRound() {
+async function nextRound() {
   const token = session;
-  currentRound = roundSource.nextRound();
+  phase = 'waiting-frame';
+  let round;
+  try {
+    round = roundSource.nextRound();
+    if (round?.then) {
+      $('round-view').hidden = true;
+      $('frame-wait').hidden = false;
+      $('frame-status').textContent = 'Загружаем кадр…';
+      $('retry-frame').hidden = true;
+      hud();
+      round = await round;
+    }
+  } catch {
+    if (token !== session) return;
+    phase = 'frame-error';
+    $('frame-status').textContent = 'Не удалось загрузить кадр.';
+    $('retry-frame').hidden = false;
+    $('retry-frame').focus();
+    return;
+  }
+  if (token !== session) return;
+  currentRound = round;
+  $('frame-wait').hidden = true;
   phase = 'presenting';
   durationMs = roundDurationMs(state.inventory);
   hud();
@@ -231,11 +260,15 @@ function settle(correct, elapsed, skipped = false) {
   const { valid, earned, ...nextState } = result;
   state = nextState;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
-  results[completedRounds] = outcome;
+  if (results) results[completedRounds] = outcome;
   completedRounds++;
-  const finished = state.health === 0 || completedRounds >= mode.rounds;
+  const finished = isRunFinished(state.health, completedRounds, mode);
   if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
+  if (state.health === 0) {
+    end();
+    return;
+  }
   hud();
   paintDots();
   if (!valid) showHealthLoss(previousHealth, state.health);
@@ -283,7 +316,7 @@ function queueFinishedResult() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   finishedResultId = id;
-  resultQueue.add({ ...player, score: state.score, health: state.health, id });
+  resultQueue.add({ ...player, score: state.score, health: state.health, id, mode: mode.id, completedRounds });
 }
 function end() {
   cancel();
@@ -292,7 +325,10 @@ function end() {
   $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = healthLabel();
-  $('end-correct').textContent = state.correct + ' / ' + mode.rounds;
+  $('end-health-stat').hidden = mode === ENDLESS_MODE;
+  $('end-rounds-stat').hidden = mode === CLASSIC_MODE;
+  $('end-rounds').textContent = fmt(completedRounds);
+  $('end-correct').textContent = mode === CLASSIC_MODE ? state.correct + ' / ' + mode.rounds : fmt(state.correct);
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {
@@ -305,11 +341,38 @@ $('skip').addEventListener('click', () => {
   if (phase === 'active') settle(false, performance.now() - startedAt, true);
 });
 const askPlayer = createPlayerDialog();
-async function play() {
-  const selected = await askPlayer();
-  if (!selected) return;
-  player = selected;
-  await start(CLASSIC_MODE, createClassicRoundSource);
+const modeDialog = $('mode-dialog');
+function askMode() {
+  modeDialog.returnValue = '';
+  modeDialog.showModal();
+  return new Promise(resolve => {
+    modeDialog.addEventListener('close', () => resolve(modeDialog.returnValue), { once: true });
+  });
+}
+let choosing = false;
+async function play(replayMode) {
+  if (choosing || phase !== 'idle') return;
+  choosing = true;
+  try {
+    do {
+      const selectedMode = replayMode ?? (await askMode());
+      if (!selectedMode) {
+        $('play').focus();
+        return;
+      }
+      const selected = await askPlayer();
+      if (selected) {
+        player = selected;
+        const endless = selectedMode === ENDLESS_MODE.id;
+        await start(endless ? ENDLESS_MODE : CLASSIC_MODE,
+          endless ? createEndlessRoundSource : createClassicRoundSource);
+        return;
+      }
+    } while (!replayMode);
+    $('again').focus();
+  } finally {
+    choosing = false;
+  }
 }
 createLeaderboard({ showScreen: screen });
 $('open-rules').addEventListener('click', () => {
@@ -320,8 +383,11 @@ $('rules-home').addEventListener('click', () => {
   screen('start');
   $('open-rules').focus();
 });
-$('play').addEventListener('click', play);
-$('again').addEventListener('click', play);
+$('play').addEventListener('click', () => play());
+$('again').addEventListener('click', () => play(mode.id));
+$('retry-frame').addEventListener('click', () => {
+  if (phase === 'frame-error') void nextRound();
+});
 $('retry-save').addEventListener('click', () => { void resultQueue.resume(); });
 window.addEventListener('online', () => { void resultQueue.resume(); });
 $('finish-home').addEventListener('click', () => {
@@ -331,6 +397,8 @@ $('finish-home').addEventListener('click', () => {
 function goHome() {
   cancel();
   state = null;
+  delete $('load-status').dataset.state;
+  $('load-status').textContent = answerHint;
   screen('start');
   $('play').focus();
 }

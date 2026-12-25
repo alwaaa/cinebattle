@@ -1,6 +1,13 @@
 import pg from 'pg';
-import { rankResults } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE } from '../src/leaderboard-pages.js';
+import { CLASSIC_MODE } from '../src/classic-mode.js';
+import { resultMode } from '../src/game-modes.js';
+
+function readScore(value) {
+  const score = Number(value);
+  if (!Number.isSafeInteger(score) || score < 0) throw new RangeError('Invalid stored score');
+  return score;
+}
 
 export function createPostgresPool(connectionString) {
   return new pg.Pool({
@@ -24,13 +31,15 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
         id text PRIMARY KEY,
         nickname text NOT NULL,
         anonymous boolean NOT NULL,
-        score integer NOT NULL,
+        score bigint NOT NULL,
         health integer NOT NULL,
+        mode text NOT NULL DEFAULT 'classic',
+        completed_rounds bigint,
         created_at timestamptz NOT NULL DEFAULT now()
       )
     `).then(() => pool.query(`
-      CREATE INDEX IF NOT EXISTS game_results_ranking_idx
-      ON game_results (score DESC, health DESC, created_at ASC, id ASC)
+      CREATE INDEX IF NOT EXISTS game_results_mode_ranking_idx
+      ON game_results (mode, score DESC, health DESC, created_at ASC, id ASC)
     `)).catch(error => {
       initialization = undefined;
       throw error;
@@ -38,11 +47,12 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
     return initialization;
   }
   return {
-    async listPage(page) {
+    async listPage(page, mode = CLASSIC_MODE.id) {
       await initialize();
       const { rows } = await pool.query(`
         WITH top AS (
           SELECT id, nickname, score, health, created_at FROM game_results
+          WHERE mode = $4
           ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1
         ), bounds AS (
           SELECT count(*)::int AS total FROM top
@@ -51,29 +61,36 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
           LIMIT $2::int OFFSET (SELECT (least($3::int, greatest(1, ceil(total::numeric / $2::int)::int)) - 1) * $2::int FROM bounds)
         )
         SELECT total, coalesce((SELECT json_agg(json_build_object(
-          'nickname', nickname, 'score', score, 'health', health
+          'nickname', nickname, 'score', score::text, 'health', health
         ) ORDER BY score DESC, health DESC, created_at ASC, id ASC) FROM selected), '[]'::json) AS entries
         FROM bounds
-      `, [LEADERBOARD_LIMIT, PAGE_SIZE, page]);
+      `, [LEADERBOARD_LIMIT, PAGE_SIZE, page, mode]);
       const { total, entries } = rows[0];
       const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-      return { entries, page: Math.min(page, pages), pages };
+      return {
+        entries: entries.map(entry => ({ ...entry, score: readScore(entry.score) })),
+        page: Math.min(page, pages), pages
+      };
     },
-    async list() {
+    async list(mode = CLASSIC_MODE.id) {
       await initialize();
       const { rows } = await pool.query(
-        'SELECT id, nickname, anonymous, score, health, created_at FROM game_results ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1',
-        [LEADERBOARD_LIMIT]
+        `SELECT id, nickname, anonymous, score, health, mode, completed_rounds, created_at FROM game_results
+         WHERE mode = $2 ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1`,
+        [LEADERBOARD_LIMIT, mode]
       );
-      return rankResults(rows.map(({ created_at, ...row }) => ({
-        ...row, createdAt: created_at.toISOString()
-      })));
+      return rows.map(({ created_at, completed_rounds, ...row }) => ({
+        ...row, score: readScore(row.score), createdAt: created_at.toISOString(),
+        ...(completed_rounds == null ? {} : { completedRounds: Number(completed_rounds) })
+      }));
     },
     async add(result) {
       await initialize();
       await pool.query(
-        'INSERT INTO game_results (id, nickname, anonymous, score, health) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING',
-        [result.id, result.nickname, result.anonymous, result.score, result.health]
+        `INSERT INTO game_results (id, nickname, anonymous, score, health, mode, completed_rounds)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
+        [result.id, result.nickname, result.anonymous, result.score, result.health,
+          resultMode(result), result.completedRounds ?? null]
       );
     },
     close() { return pool.end(); }

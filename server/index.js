@@ -11,6 +11,8 @@ import { listCatalog } from './catalog-store.js';
 import { loadLocalEnv } from './env.js';
 import { RULES } from '../rules.js';
 import { createRateLimiter } from './rate-limit.js';
+import { CLASSIC_MODE } from '../src/classic-mode.js';
+import { isGameMode } from '../src/game-modes.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -73,19 +75,22 @@ export function createAppServer({
         }
       }
       if (path === '/api/leaderboard' && req.method === 'GET') {
+        const mode = url.searchParams.get('mode') ?? CLASSIC_MODE.id;
+        if (!isGameMode(mode)) return json(res, 400, { error: 'Некорректный режим.' });
         if (url.searchParams.has('page')) {
           const requestedPage = Number(url.searchParams.get('page'));
           if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) return json(res, 400, { error: 'Некорректная страница.' });
           const page = Math.min(requestedPage, Math.ceil(LEADERBOARD_LIMIT / PAGE_SIZE));
           const result = store.listPage
-            ? await store.listPage(page)
-            : paginateResults(rankResults(await store.list()), page);
+            ? await store.listPage(page, mode)
+            : paginateResults(rankResults(await store.list(mode)), page);
           return json(res, 200, {
             ...result,
+            ...(url.searchParams.has('mode') ? { gameMode: mode } : {}),
             entries: result.entries.map(({ nickname, score, health }) => ({ nickname, score, health }))
           });
         }
-        return json(res, 200, rankResults(await store.list()).slice(0, LEADERBOARD_LIMIT).map(({ nickname, score, health }) => ({ nickname, score, health })));
+        return json(res, 200, rankResults(await store.list(mode)).slice(0, LEADERBOARD_LIMIT).map(({ nickname, score, health }) => ({ nickname, score, health })));
       }
       if (path === '/api/results' && req.method === 'POST') {
         let result;

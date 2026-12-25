@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPlayer, ANONYMOUS_NAME } from '../src/player.js';
@@ -64,6 +64,59 @@ test('проверка типов, корректности Unicode и точн�
     { id: sample.id + '\n' }, { id: sample.id.toUpperCase() }, { id: 'x'.repeat(32) }, { id: 1 }
   ]) assert.throws(() => validateResult({ ...sample, ...patch }));
   assert.equal(validateResult({ ...sample, nickname: '  Кино  фан 🎬  ' }).nickname, 'Кино фан 🎬');
+});
+
+test('валидатор различает ограничения режимов и принимает старые записи без числа раундов', () => {
+  const classic = { ...sample, mode: 'classic', completedRounds: 10 };
+  const endless = { ...sample, mode: 'endless', completedRounds: 16, health: 0, score: 455001 };
+  assert.equal(validateResult(endless).score, 455001);
+  assert.equal(validateResult(classic).completedRounds, 10);
+  assert.equal(validateResult(sample).mode, 'classic');
+  assert.equal(Object.hasOwn(validateResult(sample), 'completedRounds'), false);
+  assert.throws(() => validateResult({ ...classic, score: endless.score }));
+  for (const patch of [
+    { mode: 'unknown' }, { health: 1 }, { completedRounds: undefined }, { completedRounds: 0 },
+    { completedRounds: 2.5 }, { score: Number.MAX_SAFE_INTEGER + 1 }
+  ]) assert.throws(() => validateResult({ ...endless, ...patch }));
+  for (const completedRounds of [0, 11, undefined]) {
+    assert.throws(() => validateResult({ ...classic, completedRounds }));
+  }
+});
+
+test('JSON-лидерборд разделяет режимы до топ-100 и сохраняет большой счёт точно', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'cinebattle-'));
+  const dataFile = join(dir, 'results.json');
+  const legacy = { ...sample, createdAt: '2026-01-01' };
+  const score = Number.MAX_SAFE_INTEGER - 2;
+  await writeFile(dataFile, JSON.stringify([legacy, ...Array.from({ length: 100 }, (_, i) => ({
+    ...legacy, id: i.toString(16).padStart(32, '0'), mode: 'endless', completedRounds: 20,
+    score: score - i - 1, health: 0
+  }))]));
+  const server = createAppServer({ dataFile });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  });
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const board = query => fetch(base + '/api/leaderboard' + query);
+  const response = await fetch(base + '/api/results', {
+    method: 'POST',
+    body: JSON.stringify({ ...sample, id: 'b'.repeat(32), mode: 'endless', completedRounds: 17, score, health: 0 })
+  });
+  assert.equal(response.status, 201);
+  assert.equal((await (await board('')).json())[0].score, legacy.score);
+  const classic = await (await board('?mode=classic&page=5')).json();
+  assert.deepEqual(classic, { entries: [{ nickname: sample.nickname, score: sample.score, health: 80 }], page: 1, pages: 1, gameMode: 'classic' });
+  const endless = await (await board('?mode=endless&page=1')).json();
+  assert.equal(endless.gameMode, 'endless');
+  assert.equal(endless.pages, 5);
+  assert.equal(endless.entries[0].score, score);
+  assert.equal((await (await board('?mode=endless')).json()).length, 100);
+  assert.equal((await board('?mode=unknown')).status, 400);
+  const entries = JSON.parse(await readFile(dataFile, 'utf8'));
+  assert.deepEqual(entries[0], legacy);
+  assert.equal(entries.at(-1).completedRounds, 17);
 });
 
 test('API сохраняет результаты, не дублирует повтор и отдаёт статические файлы', async () => {

@@ -40,7 +40,7 @@ export function loadFrame(url, signal) {
   });
 }
 
-export async function prepareRounds(movies, signal, loader = loadFrame, count = RULES.rounds) {
+function uniqueMovies(movies) {
   const moviesById = new Map();
   for (const movie of movies) {
     const existing = moviesById.get(movie.kinopoiskId);
@@ -48,37 +48,112 @@ export async function prepareRounds(movies, signal, loader = loadFrame, count = 
       ? { ...existing, frames: [...new Set([...existing.frames, ...movie.frames])] }
       : movie);
   }
-  if (moviesById.size < count) throw new Error('Insufficient unique films');
-  const candidates = shuffled(moviesById.values());
-  const selected = candidates.splice(0, count);
-  async function prepare(movie) {
-    for (const url of shuffled(movie.frames)) {
-      signal.throwIfAborted();
-      try { return { ...movie, image: await loader(url, signal) }; }
-      catch { /* Try another still before replacing the film. */ }
-    }
-    return null;
+  return [...moviesById.values()];
+}
+
+async function prepareFrame(movie, signal, loader) {
+  for (const url of shuffled(movie.frames)) {
+    signal.throwIfAborted();
+    try { return { ...movie, image: await loader(url, signal) }; }
+    catch { /* Try another still before replacing the film. */ }
   }
+  signal.throwIfAborted();
+  return null;
+}
+
+export async function prepareRounds(movies, signal, loader = loadFrame, count = RULES.rounds) {
+  const candidates = shuffled(uniqueMovies(movies));
+  if (candidates.length < count) throw new Error('Insufficient unique films');
+  const selected = candidates.splice(0, count);
   const rounds = await Promise.all(selected.map(async movie => {
-    let round = await prepare(movie);
-    while (!round && candidates.length) round = await prepare(candidates.shift());
+    let round = await prepareFrame(movie, signal, loader);
+    while (!round && candidates.length) round = await prepareFrame(candidates.shift(), signal, loader);
     return round;
   }));
   if (rounds.length < count || rounds.some(round => !round)) throw new Error('Insufficient reachable frames');
   return rounds;
 }
 
-export async function createClassicRoundSource(movies, signal, loader = loadFrame) {
+function withAnswers(movies) {
   const answers = createAnswerIndex(movies);
-  const candidates = movies.map(movie => ({
+  return movies.map(movie => ({
     ...movie,
     acceptsAnswer: value => answers.matches(value, movie)
   }));
-  const rounds = await prepareRounds(candidates, signal, loader, CLASSIC_MODE.rounds);
+}
+
+export async function createClassicRoundSource(movies, signal, loader = loadFrame) {
+  const rounds = await prepareRounds(withAnswers(movies), signal, loader, CLASSIC_MODE.rounds);
   const prepared = rounds.values();
   return {
     nextRound() {
       return prepared.next().value;
+    }
+  };
+}
+
+const bufferSize = 2;
+const maxFilmsPerSearch = 8;
+
+export function createEndlessRoundSource(movies, signal, loader = loadFrame) {
+  const films = uniqueMovies(withAnswers(movies));
+  if (!films.length) throw new Error('Insufficient unique films');
+  let candidates = [];
+  let cursor = 0;
+  const ready = [];
+  let loading, failure;
+
+  async function search() {
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
+    for (let attempt = 0; attempt < Math.min(films.length, maxFilmsPerSearch); attempt++) {
+      deadline.throwIfAborted();
+      if (cursor === candidates.length) {
+        candidates = shuffled(films);
+        cursor = 0;
+      }
+      const round = await prepareFrame(candidates[cursor++], deadline, loader);
+      signal.throwIfAborted();
+      if (round) return round;
+    }
+    throw new Error('No reachable frames');
+  }
+
+  function fill() {
+    if (loading || failure || signal.aborted || ready.length >= bufferSize) return;
+    loading = search().then(round => {
+      if (!signal.aborted) ready.push(round);
+    }, error => {
+      failure = error;
+    }).finally(() => {
+      loading = undefined;
+      fill();
+    });
+  }
+
+  function takeReady() {
+    const round = ready.shift();
+    fill();
+    return round;
+  }
+
+  async function waitForRound() {
+    if (loading) await loading;
+    signal.throwIfAborted();
+    if (!ready.length && failure) {
+      const error = failure;
+      failure = undefined;
+      throw error;
+    }
+    return takeReady();
+  }
+
+  signal.addEventListener('abort', () => { ready.length = 0; }, { once: true });
+  fill();
+  return {
+    nextRound() {
+      signal.throwIfAborted();
+      fill();
+      return ready.length ? takeReady() : waitForRound();
     }
   };
 }

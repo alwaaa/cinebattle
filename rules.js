@@ -12,6 +12,10 @@ export function isRewardRound(completedRounds, totalRounds = RULES.rounds, rewar
   return completedRounds < totalRounds && completedRounds % rewardEvery === 0;
 }
 
+export function isRunFinished(health, completedRounds, mode = CLASSIC_MODE) {
+  return health === 0 || completedRounds >= mode.rounds;
+}
+
 export function rewardChoices(state) {
   return shuffled(eligibleItems(state.health, state.maxHealth)).slice(0, RULES.rewardChoices);
 }

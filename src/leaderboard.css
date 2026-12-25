@@ -5,6 +5,44 @@
 }
 .player-dialog::backdrop { background: #08050ddc; }
 .player-dialog h2 { margin: 0 0 8px; font-size: 26px; }
+.mode-options { display: grid; gap: 10px; margin-top: 20px; }
+.mode-option {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid;
+  border-radius: var(--control-radius);
+  color: #fff;
+  text-align: left;
+  line-height: 1.25;
+  transition: border-color var(--speed), box-shadow var(--speed), background-color var(--speed);
+}
+.mode-option small { display: block; margin-top: 4px; font-size: .8em; font-weight: 600; }
+.mode-option-endless {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 88px;
+  background: linear-gradient(115deg, #681c57, #8b245d 52%, #412369);
+  border-color: #dd6bad;
+  box-shadow: inset 0 1px 0 #ffc1df40, 0 4px 18px #ff3d9126;
+  font-size: clamp(16px, 4vw, 19px);
+  font-weight: 850;
+}
+.mode-option-endless:hover { border-color: #ffa6d5; box-shadow: 0 4px 22px #ff3d9150; }
+.mode-option-symbol {
+  color: #ffc1eb;
+  font: 700 clamp(38px, 10vw, 54px) / .8 system-ui, sans-serif;
+}
+.mode-option-classic {
+  min-height: 68px;
+  background: #272330;
+  border-color: #555064;
+  font-weight: 700;
+}
+.mode-option-classic:hover { background-color: #342d40; border-color: #847991; }
+#mode-dialog .dialog-actions { margin-top: 14px; }
+.leaderboard-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+.leaderboard-modes button[aria-pressed="true"] { border-color: var(--pink); color: var(--pink); }
 .player-dialog form > label:not(.anonymous-option) { display: block; margin: 20px 0 8px; font-weight: 650; }
 .player-dialog .text-input { width: 100%; }
 .player-dialog .text-input:disabled { opacity: .5; }

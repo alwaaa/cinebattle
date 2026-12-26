@@ -34,8 +34,8 @@ test('inventory queries are repeatable and do not consume pending time or shield
   assert.deepEqual(itemModifiers(state.inventory, state.health, 500, context), {
     ...scoreModifiers(state.inventory, state.health, 500, context), ...roundModifiers(state.inventory, context)
   });
-  assert.equal(roundDurationMs(state.inventory, context), 19000);
-  assert.equal(roundDurationMs(state.inventory, context), 19000);
+  assert.equal(roundDurationMs(state.inventory, context), 17000);
+  assert.equal(roundDurationMs(state.inventory, context), 17000);
   assert.equal(state.inventory.counts.second_take, 1);
   const result = resolveRound(state, false, 500, undefined, context);
   assert.equal(result.health, 70);
@@ -174,7 +174,7 @@ test('low-budget cinema is unique and rounds final damage and score after the ot
   const shielded = take(burning, 'second_take');
   assert.equal(skipRound(shielded).health, 100);
   const extended = take(burning, 'directors_cut');
-  assert.equal(resolveRound(extended, true, 16000).earned, 2);
+  assert.equal(resolveRound(extended, true, 15999).earned, 2);
   const combined = take(burning, 'post_credits', 'race_against_time', 'premiere');
   assert.equal(resolveRound(combined, true, 500, undefined, { roundNumber: 5 }).earned, 28125);
 });

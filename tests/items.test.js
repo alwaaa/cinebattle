@@ -106,13 +106,15 @@ test('perfect take applies only on the next answer, retains its bonus when stack
 
 test('duration takes the base plus bonus through successive reductions and governs timeout', () => {
   assert.equal(roundDurationMs(run().inventory), 15000);
-  const directors = take(run(), 'directors_cut', 'directors_cut');
+  const single = take(run(), 'directors_cut');
+  assert.equal(roundDurationMs(single.inventory), 16000);
+  const directors = take(single, 'directors_cut');
   const extended = roundDurationMs(directors.inventory);
-  assert.equal(extended, 21000);
+  assert.equal(extended, 17000);
   assert.equal(resolveRound(directors, true, 15000, extended).earned, 1);
   const state = take(run(), 'directors_cut', 'race_against_time', 'race_against_time');
   const shortened = roundDurationMs(state.inventory);
-  assert.ok(Math.abs(shortened - 8820) < 0.000001);
+  assert.ok(Math.abs(shortened - 7840) < 0.000001);
   assert.equal(roundDurationMs(state.inventory), shortened);
   assert.equal(resolveRound(state, true, shortened - 1, shortened).valid, true);
   assert.equal(resolveRound(state, true, shortened, shortened).valid, false);
@@ -124,7 +126,7 @@ test('score categories multiply, rounding occurs once and a new run restores bas
   assert.equal(resolveRound(take(run(40), 'devils_deal', 'devils_deal', 'adrenaline'), true, fast).earned, 40000);
   assert.equal(resolveRound(take(run(), 'premiere', 'premiere', 'race_against_time'), true, fast).earned, 15000);
   const extended = take(run(), 'directors_cut', 'golden_ticket');
-  assert.equal(resolveRound(extended, true, 16000, roundDurationMs(extended.inventory)).earned, 2);
+  assert.equal(resolveRound(extended, true, 15999, roundDurationMs(extended.inventory)).earned, 2);
   const clean = run();
   assert.deepEqual(clean.inventory, {
     counts: {}, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs: 0, previousRound: null

@@ -181,7 +181,20 @@ input::placeholder { color: var(--muted); }
   opacity: .18;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h170v170H0z' opacity='.45'/%3E%3C/svg%3E");
 }
-.intro-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.intro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 49%, #110b1bf5 4%, #140c1dde 24%, transparent 64%),
+    linear-gradient(0deg, #10091b70, transparent 40%, #160e2060),
+    url("images/auditorium.jpg") center 58% / cover;
+  animation: auditorium-light 950ms ease-out both;
+}
+@keyframes auditorium-light { from { opacity: .25; } to { opacity: 1; } }
+.intro-art { position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .72; }
 .intro-art svg { position: absolute; width: clamp(174px, 34%, 385px); }
 .reel-art { color: #ba71ee; left: -6%; top: 19%; }
 .popcorn-art { color: #f371ac; right: -4%; top: 23%; }
@@ -287,6 +300,32 @@ input::placeholder { color: var(--muted); }
   container-type: inline-size;
 }
 .round-stage > * { grid-area: 1 / 1; }
+.round-stage::before {
+  content: "";
+  grid-area: 1 / 1;
+  margin: 4px;
+  background: var(--frame-light) center / cover;
+  filter: blur(clamp(12px, 2.4vw, 30px));
+  opacity: .5;
+  pointer-events: none;
+}
+.focus-marks {
+  position: absolute;
+  inset: 12px;
+  pointer-events: none;
+  --stroke: linear-gradient(#fff9, #fff9);
+  background:
+    var(--stroke) left top, var(--stroke) right top,
+    var(--stroke) left bottom, var(--stroke) right bottom,
+    var(--stroke) left top, var(--stroke) right top,
+    var(--stroke) left bottom, var(--stroke) right bottom;
+  background-size: 15px 1px, 15px 1px, 15px 1px, 15px 1px,
+    1px 15px, 1px 15px, 1px 15px, 1px 15px;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 1px 2px #0009);
+  animation: frame-focus 180ms ease-out;
+}
+@keyframes frame-focus { from { inset: 6px; opacity: .3; } }
 .frame {
   position: relative;
   display: grid;

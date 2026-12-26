@@ -246,6 +246,10 @@ async function nextRound() {
   currentRound.image.id = previous.id;
   currentRound.image.alt = previous.alt;
   previous.replaceWith(currentRound.image);
+  const stage = currentRound.image.closest('.round-stage');
+  stage.style.setProperty('--frame-light', `url(${JSON.stringify(currentRound.image.src)})`);
+  const marks = stage.querySelector('.focus-marks');
+  marks.replaceWith(marks.cloneNode(false));
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (token !== session || phase !== 'presenting') return;
     setAnswerEnabled(true);

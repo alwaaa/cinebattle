@@ -67,20 +67,44 @@ export function renderReward(container, choices, onChoose) {
 export function renderInventory(section, inventory, mods) {
   const entries = inventoryEntries(inventory);
   section.hidden = entries.length === 0;
-  section.querySelector('.inventory-items').replaceChildren(...entries.map(({ item, count }) => {
-    const details = document.createElement('details');
-    const summary = document.createElement('summary');
-    const hasCharges = item.effects.shield || item.effects.lethalGuard;
-    const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
-    summary.setAttribute('aria-label', `${item.name}. ${countLabel}`);
-    summary.title = item.name;
-    summary.append(icon(item));
-    if (count > 1 || hasCharges) summary.append(label('span', '×' + count));
-    const description = label('div', item.description, 'inventory-description');
-    description.prepend(label('strong', item.name));
-    details.append(summary, description);
-    return details;
-  }));
+  const items = section.querySelector('.inventory-items');
+  const contents = entries.map(({ item, count }) => `${item.id}:${count}`).join(',');
+  if (items.dataset.contents !== contents) {
+    items.dataset.contents = contents;
+    items.replaceChildren(...entries.map(({ item, count }) => {
+      const slot = label('div', '', 'inventory-slot');
+      const button = label('button', '', 'inventory-button');
+      const hasCharges = item.effects.shield || item.effects.lethalGuard;
+      const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
+      const effect = label('span', item.description);
+      effect.id = `inventory-effect-${item.id}`;
+      button.type = 'button';
+      button.setAttribute('aria-label', `${item.name}. ${countLabel}`);
+      button.setAttribute('aria-describedby', effect.id);
+      button.append(icon(item));
+      if (count > 1 || hasCharges) {
+        const badge = label('span', '×' + count, 'inventory-count');
+        badge.setAttribute('aria-hidden', 'true');
+        button.append(badge);
+      }
+
+      const description = label('div', '', 'inventory-description');
+      description.append(label('strong', item.name), effect);
+      slot.append(button, description);
+
+      const showDescription = () => slot.removeAttribute('data-dismissed');
+      slot.addEventListener('pointerenter', showDescription);
+      button.addEventListener('focus', showDescription);
+      button.addEventListener('click', () => {
+        button.focus({ preventScroll: true });
+        showDescription();
+      });
+      button.addEventListener('keydown', event => {
+        if (event.key === 'Escape') slot.setAttribute('data-dismissed', '');
+      });
+      return slot;
+    }));
+  }
 
   const bonuses = [];
   if (mods.streakScore > 0) bonuses.push('Серия +' + number.format(mods.streakScore));

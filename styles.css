@@ -243,7 +243,12 @@ input::placeholder { color: var(--muted); }
   text-align: center;
 }
 .frame-wait { padding: 32px 16px; text-align: center; }
-#game { width: 100%; max-width: 940px; margin: clamp(16px, 3vh, 32px) auto 24px; }
+#game {
+  --game-width: 940px;
+  width: 100%;
+  max-width: var(--game-width);
+  margin: clamp(16px, 3vh, 32px) auto 24px;
+}
 .hud {
   display: grid;
   grid-template-columns: 1.55fr .75fr 1fr 1fr;
@@ -497,50 +502,99 @@ input::placeholder { color: var(--muted); }
   }
 }
 .inventory {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  align-content: start;
+  gap: 9px;
   margin-top: 9px;
-  padding: 4px 10px;
-  background: var(--panel);
+  padding: 12px;
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--control-radius);
+  border-radius: var(--radius);
 }
-.inventory h2, .inventory-bonuses { margin: 0; font-size: 13px; }
+.inventory h2 { margin: 0; color: var(--lavender); font-size: 13px; }
+.inventory-bonuses { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 .inventory-bonuses:empty { display: none; }
 .inventory-items {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 5px;
-  max-width: 100%;
+  --item-size: 46px;
+  --item-gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--item-gap);
+  width: min(100%, calc(4 * var(--item-size) + 3 * var(--item-gap)));
 }
-.inventory-items details { max-width: min(230px, 100%); }
-.inventory-items summary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 4px;
+.inventory-items:has(.inventory-slot:nth-child(5)) { --item-size: 43px; }
+.inventory-items:has(.inventory-slot:nth-child(9)) { --item-size: 40px; }
+.inventory-items:has(.inventory-slot:nth-child(13)) { --item-size: 37px; }
+.inventory-items:has(.inventory-slot:nth-child(17)) { --item-size: 34px; }
+.inventory-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
-  list-style: none;
+  background: var(--card);
 }
-.inventory-items summary::-webkit-details-marker { display: none; }
-.inventory-items summary:hover, .inventory-items details[open] summary { background: var(--card); }
+.inventory-button:is(:hover, :focus-visible) { border-color: var(--lavender); }
+.inventory-button .item-icon { font-size: calc(var(--item-size) * .46); }
+.inventory-count {
+  position: absolute;
+  inset: auto 1px 1px auto;
+  max-width: 100%;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .inventory-description {
-  margin-top: 4px;
+  display: none;
+  position: absolute;
+  inset-inline: 8px;
+  width: min(280px, calc(100% - 16px));
   padding: 9px 11px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--lavender);
   border-radius: var(--control-radius);
   background: var(--card);
+  box-shadow: var(--depth);
   color: var(--text);
-  font-size: 14px;
+  overflow-wrap: anywhere;
+  z-index: 1;
 }
-.inventory-description strong { display: block; color: var(--text); }
+.inventory-description strong { display: block; margin-bottom: 3px; color: var(--lavender); }
+.inventory-slot:not([data-dismissed]):focus-within .inventory-description { display: block; }
+@media (hover: hover) {
+  .inventory-items:has(.inventory-slot:hover) .inventory-slot:not(:hover) .inventory-description { display: none; }
+  .inventory-slot:not([data-dismissed]):hover .inventory-description { display: block; }
+}
+@media (min-width: 900px) {
+  #game:has(.inventory:not([hidden])) {
+    --inventory-width: 224px;
+    --inventory-space: calc(var(--inventory-width) + 16px);
+    display: grid;
+    grid-template-columns: var(--inventory-space) min(var(--game-width), calc(100% - var(--inventory-space)));
+    justify-content: start;
+    align-self: center;
+    width: min(calc(100vw - 64px), calc(var(--game-width) + 2 * var(--inventory-space)));
+    max-width: none;
+    margin-inline: 0;
+  }
+  #game > :not(.inventory) { grid-column: 2; min-width: 0; }
+  .inventory {
+    grid-area: 1 / 1 / span 2;
+    align-self: start;
+    margin: 0 16px 0 0;
+  }
+}
 
 .finish, .leaderboard, .rules-screen, .player-dialog {
   color: var(--text);
@@ -608,7 +662,7 @@ footer {
   .intro #load-status { max-width: 480px; margin-top: 20px; font-size: 16px; }
   .home-tagline { margin-block: 12px 40px; font-size: 18px; }
   #game {
-    max-width: 1140px;
+    --game-width: 1140px;
     margin-top: clamp(34px, 4vh, 56px);
   }
   .hud { padding-block: 12px; }

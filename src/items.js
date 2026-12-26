@@ -44,7 +44,7 @@ export const ITEMS = Object.freeze([
     { previousFastScoreAdd: 0.75, thresholdMs: 3000 }),
   item('low_budget', '💸', 'Низкобюджетное кино', 'Вдвое снижает урон за ошибки и уменьшает получаемые очки на 25%. Можно взять один раз.',
     { mistakeDamageFactor: 0.5, scoreFactor: 0.75, unique: true }),
-  item('hero_return', '🦸', 'Возвращение героя', '+75% очков за правильный ответ сразу после ошибки, пропуска или истечения времени.',
+  item('hero_return', '🦸', 'Возвращение героя', '+75% очков после неудачного раунда',
     { previousFailureScore: 0.75 })
 ]);
 

@@ -53,12 +53,19 @@ export function renderReward(container, choices, onChoose) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'item-card';
-    const description = label('span', '', 'item-description');
-    description.append(
-      label('span', 'Эффект', 'item-effect-label'),
-      label('span', item.description, 'item-effect-text'),
-    );
-    card.append(icon(item), label('strong', item.name), description);
+    const art = label('span', '', 'item-art');
+    const photo = document.createElement('img');
+    photo.alt = '';
+    photo.src = new URL(`../images/props/${item.id.replaceAll('_', '-')}.jpg`, import.meta.url);
+    art.append(photo);
+    const description = label('span', item.description, 'item-description');
+    if (item.id === 'devils_deal') {
+      description.replaceChildren(
+        label('span', '+1,5 к множителю очков'),
+        label('span', '−50% текущего здоровья', 'item-cost'),
+      );
+    }
+    card.append(art, label('strong', item.name), description);
     card.addEventListener('click', () => onChoose(item));
     return card;
   }));

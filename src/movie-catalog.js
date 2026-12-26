@@ -45,7 +45,11 @@ function uniqueMovies(movies) {
   for (const movie of movies) {
     const existing = moviesById.get(movie.kinopoiskId);
     moviesById.set(movie.kinopoiskId, existing
-      ? { ...existing, frames: [...new Set([...existing.frames, ...movie.frames])] }
+      ? {
+          ...existing,
+          aliases: [...new Set([...(existing.aliases ?? []), movie.title, ...(movie.aliases ?? [])])],
+          frames: [...new Set([...existing.frames, ...movie.frames])]
+        }
       : movie);
   }
   return [...moviesById.values()];
@@ -62,19 +66,25 @@ async function prepareFrame(movie, signal, loader) {
 }
 
 export async function prepareRounds(movies, signal, loader = loadFrame, count = RULES.rounds) {
-  const candidates = shuffled(uniqueMovies(movies));
+  return prepareUniqueRounds(uniqueMovies(movies), signal, loader, count);
+}
+
+async function prepareUniqueRounds(films, signal, loader, count) {
+  const candidates = shuffled(films);
   if (candidates.length < count) throw new Error('Insufficient unique films');
   const selected = candidates.splice(0, count);
   const rounds = await Promise.all(selected.map(async movie => {
     let round = await prepareFrame(movie, signal, loader);
-    while (!round && candidates.length) round = await prepareFrame(candidates.shift(), signal, loader);
+    while (!round && candidates.length) round = await prepareFrame(candidates.pop(), signal, loader);
     return round;
   }));
   if (rounds.length < count || rounds.some(round => !round)) throw new Error('Insufficient reachable frames');
   return rounds;
 }
 
-function withAnswers(movies) {
+function playableFilms(catalog) {
+  // The answer index identifies owners by object identity, so merge IDs first.
+  const movies = uniqueMovies(catalog);
   const answers = createAnswerIndex(movies);
   return movies.map(movie => ({
     ...movie,
@@ -83,7 +93,7 @@ function withAnswers(movies) {
 }
 
 export async function createClassicRoundSource(movies, signal, loader = loadFrame) {
-  const rounds = await prepareRounds(withAnswers(movies), signal, loader, CLASSIC_MODE.rounds);
+  const rounds = await prepareUniqueRounds(playableFilms(movies), signal, loader, CLASSIC_MODE.rounds);
   const prepared = rounds.values();
   return {
     nextRound() {
@@ -96,7 +106,7 @@ const bufferSize = 2;
 const maxFilmsPerSearch = 8;
 
 export function createEndlessRoundSource(movies, signal, loader = loadFrame) {
-  const films = uniqueMovies(withAnswers(movies));
+  const films = playableFilms(movies);
   if (!films.length) throw new Error('Insufficient unique films');
   let candidates = [];
   let cursor = 0;

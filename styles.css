@@ -312,7 +312,7 @@ input::placeholder { color: var(--muted); }
 }
 .timer-row.is-urgent { --timer-start: #bd2861; --timer-end: var(--red); }
 .time-track { flex: 1; height: 7px; }
-.time-fill { background: linear-gradient(90deg, var(--timer-start), var(--timer-end)); }
+.time-fill { transform-origin: left; background: linear-gradient(90deg, var(--timer-start), var(--timer-end)); }
 .time-display { display: inline-flex; align-items: center; gap: 6px; color: var(--timer-end); }
 .time { min-width: 48px; text-align: right; white-space: nowrap; font-size: 15px; font-weight: 800; }
 .round-dots { display: flex; gap: 6px; margin: 0 0 16px; }

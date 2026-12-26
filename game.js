@@ -44,7 +44,10 @@ function playFeedback(correct) {
 
 const $ = id => document.getElementById(id);
 const timerRow = $('time-row');
-const fmt = value => new Intl.NumberFormat('ru-RU').format(value);
+const fmt = new Intl.NumberFormat('ru-RU').format;
+const timeLabel = $('time');
+const timeFill = $('time-fill');
+const timeTrack = $('time-track');
 const answerHint = 'Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.';
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
@@ -123,10 +126,13 @@ function paintDots() {
   }));
 }
 function paintTime(remaining) {
-  $('time').textContent = (Math.ceil(remaining / 100) / 10).toFixed(1) + ' с';
-  $('time-fill').style.width = remaining / durationMs * 100 + '%';
-  timerRow.classList.toggle('is-urgent', remaining <= 3000);
-  $('time-track').setAttribute('aria-valuenow', remaining / 1000);
+  timeFill.style.transform = 'scaleX(' + remaining / durationMs + ')';
+  const label = (Math.ceil(remaining / 100) / 10).toFixed(1) + ' с';
+  if (timeLabel.textContent !== label) {
+    timeLabel.textContent = label;
+    timerRow.classList.toggle('is-urgent', remaining <= 3000);
+    timeTrack.setAttribute('aria-valuenow', remaining / 1000);
+  }
 }
 function tick(now) {
   if (phase !== 'active') return;
@@ -229,7 +235,8 @@ async function nextRound() {
   hud();
   paintDots();
   $('round-view').hidden = false;
-  $('time-track').setAttribute('aria-valuemax', durationMs / 1000);
+  timeTrack.setAttribute('aria-valuemax', durationMs / 1000);
+  timeTrack.setAttribute('aria-valuenow', durationMs / 1000);
   paintTime(durationMs);
   $('round-result').className = 'round-result';
   $('feedback').replaceChildren();

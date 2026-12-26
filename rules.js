@@ -27,6 +27,7 @@ export function maxRunHealth({ rounds, rewardEvery } = CLASSIC_MODE) {
 
 export function maxRunScore(mode = CLASSIC_MODE) {
   const { rounds, rewardEvery } = mode;
+  if (rounds === Infinity) return Infinity;
   const strongestAdd = Math.max(...ITEMS.map(({ effects }) => effects.scoreAdd ?? 0));
   // With health relaxed, the strongest unconditional addition covers every
   // weaker addition, including the full-health and previous-fast bonuses.

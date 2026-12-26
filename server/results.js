@@ -2,7 +2,7 @@ import { createPlayer } from '../src/player.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode, resultMode } from '../src/game-modes.js';
-import { maxRunHealth, maxRunScore } from '../rules.js';
+import { isRunFinished, maxRunHealth, maxRunScore } from '../rules.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
 const maxClassicHealth = maxRunHealth(CLASSIC_MODE);
@@ -30,7 +30,8 @@ export function validateResult(input) {
   } else {
     validateClassicValues(input);
     if ((input.mode !== undefined || completedRounds !== undefined) &&
-        (!Number.isSafeInteger(completedRounds) || completedRounds < 1 || completedRounds > CLASSIC_MODE.rounds)) {
+        (!Number.isSafeInteger(completedRounds) || completedRounds < 1 || completedRounds > CLASSIC_MODE.rounds ||
+          !isRunFinished(input.health, completedRounds, CLASSIC_MODE))) {
       throw new Error('Некорректное число раундов.');
     }
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRewardRound, isRunFinished, resolveRound, skipRound } from '../rules.js';
+import { isRewardRound, isRunFinished, maxRunScore, resolveRound, skipRound } from '../rules.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { createEndlessRoundSource } from '../src/movie-catalog.js';
@@ -8,6 +8,7 @@ import { createEndlessRoundSource } from '../src/movie-catalog.js';
 const film = id => ({ kinopoiskId: id, title: 'Film ' + id, frames: ['frame-' + id] });
 
 test('endless continues beyond 10 rounds and counts the round that takes the last HP', () => {
+  assert.equal(maxRunScore(ENDLESS_MODE), Infinity);
   let state = { health: 100, score: 0, correct: 0 };
   let completedRounds = 0;
   const rewards = [];
@@ -34,13 +35,15 @@ test('endless shuffles each pass, deduplicates films and buffers only two frames
   const randomValues = [...Array(4).fill(.99), ...Array(4).fill(0)];
   t.mock.method(Math, 'random', () => randomValues.shift() ?? .99);
   const load = t.mock.fn(async url => ({ url }));
-  const source = createEndlessRoundSource([...movies, movies[0]], controller.signal, load);
+  const duplicate = { ...movies[0], aliases: ['Another title'] };
+  const source = createEndlessRoundSource([...movies, duplicate], controller.signal, load);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(load.mock.callCount(), 2);
   const ids = [];
   for (let i = 0; i < 10; i++) {
     const round = await source.nextRound();
     assert.equal(round.acceptsAnswer(round.title), true);
+    assert.equal(round.acceptsAnswer('Another title'), round.kinopoiskId === 1);
     ids.push(round.kinopoiskId);
   }
   assert.deepEqual(ids.slice(0, 5), [1, 2, 3, 4, 5]);

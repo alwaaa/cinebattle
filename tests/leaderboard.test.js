@@ -98,6 +98,8 @@ test('валидатор различает ограничения режимо�
   const endless = { ...sample, mode: 'endless', completedRounds: 16, health: 0, score: maxRunScore() + 1 };
   assert.equal(validateResult(endless).score, endless.score);
   assert.equal(validateResult(classic).completedRounds, 10);
+  assert.throws(() => validateResult({ ...classic, completedRounds: 9 }));
+  assert.equal(validateResult({ ...classic, completedRounds: 9, health: 0 }).health, 0);
   assert.equal(validateResult(sample).mode, 'classic');
   assert.equal(Object.hasOwn(validateResult(sample), 'completedRounds'), false);
   assert.throws(() => validateResult({ ...classic, score: endless.score }));

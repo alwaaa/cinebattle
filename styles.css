@@ -28,6 +28,8 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
+  display: flex;
+  flex-direction: column;
   color: var(--text);
   background:
     radial-gradient(ellipse at 50% 0, #42184965, transparent 60%),
@@ -57,22 +59,25 @@ button:disabled { opacity: .52; cursor: default; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.shell {
+.shell, .top-inner {
   width: min(1120px, 100% - 48px);
-  min-height: 100vh;
-  min-height: 100dvh;
   margin-inline: auto;
+}
+.shell {
+  flex: 1;
   display: flex;
   flex-direction: column;
 }
 .shell > section { width: 100%; margin-bottom: 24px; }
 .top {
+  background: linear-gradient(180deg, #09070fe6, transparent);
+}
+.top-inner {
   min-height: 70px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-bottom: 1px solid var(--line);
 }
 .brand {
   border: 0;
@@ -673,7 +678,7 @@ footer {
 /* Give the main screens more room on wide, tall viewports. */
 @media (min-width: 1200px) and (min-height: 1100px),
        (min-width: 2100px) and (min-height: 1000px) {
-  .shell { width: min(1360px, 100% - 80px); }
+  .shell, .top-inner { width: min(1360px, 100% - 80px); }
   .shell > .intro { margin-block: auto; }
   .intro:not([hidden]) ~ footer { margin-top: 0; }
   .intro-body { padding-block: 94px 16px; }
@@ -704,8 +709,8 @@ footer {
 }
 
 @media (max-width: 650px) {
-  .shell { width: calc(100% - 28px); }
-  .top { min-height: 58px; }
+  .shell, .top-inner { width: calc(100% - 28px); }
+  .top-inner { min-height: 58px; }
   .intro-art svg { opacity: .47; top: 26%; }
   .reel-art { left: -15%; }
   .popcorn-art { right: -13%; }

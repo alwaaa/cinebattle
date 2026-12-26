@@ -23,7 +23,7 @@ const context = canvas.getContext('2d');
 const home = document.getElementById('start');
 const header = document.querySelector('.top');
 const footer = document.querySelector('.shell > footer');
-const protectedElements = [header, home, footer];
+const layoutElements = [header, home, footer];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(any-pointer: fine)');
 const forcedColors = matchMedia('(forced-colors: active)');
@@ -152,14 +152,14 @@ function initSpotlights() {
   function measure() {
     if (!sceneEvents) return;
     const { clientWidth: width, clientHeight: height } = document.documentElement;
-    const [top, card, bottom] = protectedElements.map(element => element.getBoundingClientRect());
-    const gutter = Math.min(top.left, card.left, width - top.right, width - card.right);
+    const [top, card, bottom] = layoutElements.map(element => element.getBoundingClientRect());
+    const gutter = Math.min(card.left, width - card.right);
     const bandTop = Math.max(0, top.bottom);
     const bandHeight = Math.min(height, card.top) - bandTop;
     const compact = gutter < 76;
     const fits = height >= 340 && (!compact || (width >= 380 && bandHeight >= 49));
 
-    const previousEdges = layout?.softEdges;
+    const previousEdge = layout?.footerEdge;
     layout = undefined;
     if (fits && !load) {
       load = loadHead()
@@ -179,12 +179,11 @@ function initSpotlights() {
         : clamp(Math.max(height * 1.22, width * 0.55), 560, 1450);
       const mask = new Path2D();
       mask.rect(0, 0, width, height);
-      mask.rect(top.left, top.top, top.width, top.height);
       mask.roundRect(card.left, card.top, card.width, card.height,
         parseFloat(getComputedStyle(home).borderTopLeftRadius));
       mask.rect(bottom.left, bottom.top, bottom.width, bottom.height);
-      const softEdges = [top, bottom].map((rect, index) => featherRect(rect, previousEdges?.[index]));
-      layout = { width, height, size, x, y, length, mask, softEdges, compact };
+      const footerEdge = featherRect(bottom, previousEdge);
+      layout = { width, height, size, x, y, length, mask, footerEdge, compact };
       const density = Math.min(devicePixelRatio || 1, 1.25, Math.sqrt(2300000 / (width * height)));
       const pixelsWide = Math.round(width * density);
       const pixelsHigh = Math.round(height * density);
@@ -231,7 +230,7 @@ function initSpotlights() {
   }
 
   function draw() {
-    const { width, height, x, y, size, length, mask, softEdges, compact } = layout;
+    const { width, height, x, y, size, length, mask, footerEdge, compact } = layout;
     const lens = size * 0.29;
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     context.clearRect(0, 0, width, height);
@@ -249,7 +248,7 @@ function initSpotlights() {
     }
     context.restore();
     context.globalCompositeOperation = 'destination-out';
-    for (const edge of softEdges) context.drawImage(edge.image, edge.x, edge.y);
+    context.drawImage(footerEdge.image, footerEdge.x, footerEdge.y);
     context.globalCompositeOperation = 'source-over';
   }
 
@@ -280,7 +279,7 @@ function initSpotlights() {
       const options = { passive: true, signal: sceneEvents.signal };
       window.addEventListener('resize', measure, options);
       window.addEventListener('scroll', measure, options);
-      for (const element of protectedElements) sizes.observe(element);
+      for (const element of layoutElements) sizes.observe(element);
       measure();
     } else if (!visible && sceneEvents) {
       sceneEvents.abort();

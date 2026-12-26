@@ -87,7 +87,11 @@ export function createAnswerIndex(movies) {
     matches(value, movie) {
       const input = normalize(value);
       if (!input) return false;
-      const owners = exact.get(input) ?? typoOwners(input);
+      const exactOwners = exact.get(input);
+      if (exactOwners) {
+        return exactOwners.has(movie) && (exactOwners.size === 1 || input === normalize(movie.title));
+      }
+      const owners = typoOwners(input);
       return owners.size === 1 && owners.has(movie);
     },
     exact,

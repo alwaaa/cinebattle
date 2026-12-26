@@ -75,16 +75,31 @@ test('new imports use structured subtitles and explicit chapter numbers without 
   verify(createAnswerIndex([prose]), prose, ['The Part I Played'], ['The Part 1 Played', 'The 1']);
 });
 
-test('new films can make old answers ambiguous and year can distinguish homonyms', () => {
+test('shared main titles are accepted and ambiguous aliases can be resolved by year', () => {
   const original = film(1200002, 'The Escapists', 1981, ['Беглецы']);
   const remake = film(1200003, 'The Escapists', 2015, ['Беглецы']);
   const sameYear = film(1200004, 'Other Title', 2015, ['Беглецы']);
   const olderIndex = createAnswerIndex([original]);
   assert.ok(olderIndex.matches('Беглецы', original));
   const currentIndex = createAnswerIndex([original, remake, sameYear]);
-  verify(currentIndex, original, ['Беглецы 1981', 'The Escapists (1981)'], ['Беглецы', 'The Escapists']);
-  verify(currentIndex, remake, ['The Escapists 2015'], ['Беглецы', 'Беглецы 2015', 'The Escapists']);
+  verify(currentIndex, original, ['Беглецы 1981', 'The Escapists (1981)', 'The Escapists'], ['Беглецы', 'The Escapists 2015']);
+  verify(currentIndex, remake, ['The Escapists', 'The Escapists 2015'], ['Беглецы', 'Беглецы 2015', 'The Escapists 1981']);
   verify(currentIndex, sameYear, ['Other Title'], ['Беглецы 2015']);
+});
+
+test('Славные парни and Дюна are accepted for both releases without a year', () => {
+  const goodfellas = film(350, 'Славные парни', 1990, ['Goodfellas']);
+  const niceGuys = film(841152, 'Славные парни', 2016, ['The Nice Guys']);
+  const dune = film(2882, 'Дюна', 1984, ['Dune']);
+  const partOne = film(409424, 'Дюна', 2021, ['Dune: Part One']);
+  const answers = createAnswerIndex([goodfellas, niceGuys, dune, partOne]);
+  verify(answers, goodfellas, ['Славные парни', 'Славные парни 1990', 'Goodfellas'],
+    ['Славные парни 2016', 'The Nice Guys', 'Дюна']);
+  verify(answers, niceGuys, ['Славные парни', 'Славные парни 2016', 'The Nice Guys'],
+    ['Славные парни 1990', 'Goodfellas']);
+  verify(answers, dune, ['Дюна', 'Дюна 1984', 'Dune'], ['Дюна 2021', 'Dune: Part One']);
+  verify(answers, partOne, ['Дюна', 'Дюна 2021', 'Dune: Part One'],
+    ['Дюна 1984', 'Dune', 'Славные парни']);
 });
 
 test('exact names of other films take priority and ambiguous typos are rejected', () => {

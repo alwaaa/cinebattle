@@ -84,7 +84,8 @@ export function createAppServer({
       if (path === '/api/leaderboard' && req.method === 'GET') {
         const mode = url.searchParams.get('mode') ?? CLASSIC_MODE.id;
         if (!isGameMode(mode)) return json(res, 400, { error: 'Некорректный режим.' });
-        if (url.searchParams.has('page')) {
+        const all = url.searchParams.get('all') === '1';
+        if (!all && url.searchParams.has('page')) {
           const requestedPage = Number(url.searchParams.get('page'));
           if (!Number.isSafeInteger(requestedPage) || requestedPage < 1) return json(res, 400, { error: 'Некорректная страница.' });
           const page = Math.min(requestedPage, Math.ceil(LEADERBOARD_LIMIT / PAGE_SIZE));
@@ -98,7 +99,10 @@ export function createAppServer({
           });
         }
         const entries = rankResults(await store.list(mode)).slice(0, LEADERBOARD_LIMIT);
-        return json(res, 200, entries.map(entry => leaderboardEntry(entry, mode)));
+        const publicEntries = entries.map(entry => leaderboardEntry(entry, mode));
+        return json(res, 200, all
+          ? { entries: publicEntries, gameMode: mode, page: 1, pages: 1 }
+          : publicEntries);
       }
       if (path === '/api/results' && req.method === 'POST') {
         let result;

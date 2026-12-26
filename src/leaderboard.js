@@ -1,5 +1,5 @@
-import { getLeaderboard, LeaderboardModeUnavailableError } from './results-api.js';
-import { PAGE_SIZE } from './leaderboard-pages.js';
+import { getFullLeaderboard, LeaderboardModeUnavailableError } from './results-api.js';
+import { paginateResults, sortLeaderboard } from './leaderboard-pages.js';
 import { CLASSIC_MODE } from './classic-mode.js';
 import { ENDLESS_MODE } from './endless-mode.js';
 
@@ -13,16 +13,55 @@ export function createLeaderboard({ showScreen }) {
   const next = section.querySelector('#next-page');
   const pageNumber = section.querySelector('#page-number');
   const modeButtons = section.querySelectorAll('[data-mode]');
+  const sortButtons = section.querySelectorAll('[data-sort]');
+  const format = new Intl.NumberFormat('ru-RU');
   let gameMode = CLASSIC_MODE.id;
+  let results = [];
+  let sortColumn = 'place';
+  let direction = 'ascending';
+  let sortSelected = false;
   let page = 1;
   let version = 0;
+
+  function updateSortHeaders() {
+    for (const button of sortButtons) {
+      const heading = button.closest('th');
+      if (sortSelected && button.dataset.sort === sortColumn) heading.setAttribute('aria-sort', direction);
+      else heading.removeAttribute('aria-sort');
+    }
+  }
+
+  function render(requestedPage) {
+    const endless = gameMode === ENDLESS_MODE.id;
+    const column = sortColumn === 'runStat' ? (endless ? 'completedRounds' : 'health') : sortColumn;
+    const ordered = sortLeaderboard(results, column, direction);
+    const { entries, page: currentPage, pages } = paginateResults(ordered, requestedPage);
+    page = currentPage;
+    previous.disabled = page <= 1;
+    next.disabled = page >= pages;
+    pageNumber.textContent = `Страница ${page} из ${pages}`;
+    body.replaceChildren();
+    for (const { place, completedRounds, nickname, score, health } of entries) {
+      const row = document.createElement('tr');
+      const round = Number.isSafeInteger(completedRounds) && completedRounds > 0
+        ? format.format(completedRounds)
+        : '—';
+      for (const value of [place, nickname, format.format(score), endless ? round : health + ' HP']) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.append(cell);
+      }
+      body.append(row);
+    }
+  }
+
   async function open(requestedPage = 1) {
     showScreen('leaderboard');
     const current = ++version;
-    const endless = gameMode === ENDLESS_MODE.id;
-    const format = new Intl.NumberFormat('ru-RU');
     body.replaceChildren();
-    runStat.textContent = endless ? 'Раунд' : 'Здоровье';
+    runStat.textContent = gameMode === ENDLESS_MODE.id ? 'Раунд' : 'Здоровье';
+    updateSortHeaders();
+    for (const button of sortButtons) button.disabled = true;
     scope.textContent = '';
     previous.disabled = true;
     next.disabled = true;
@@ -30,29 +69,14 @@ export function createLeaderboard({ showScreen }) {
     status.classList.add('leaderboard-loading');
     status.textContent = 'Результаты загружаются';
     try {
-      const { entries, mode, page: currentPage, pages } = await getLeaderboard(requestedPage, gameMode);
+      const { entries, mode } = await getFullLeaderboard(gameMode);
       if (current !== version || section.hidden) return;
-      page = currentPage;
-      previous.disabled = page <= 1;
-      next.disabled = page >= pages;
-      pageNumber.textContent = `Страница ${page} из ${pages}`;
+      results = entries;
       scope.textContent = mode === 'local'
         ? 'Локальные результаты в этом браузере.'
         : 'Топ-100 результатов всех игроков.';
-      entries.forEach((entry, index) => {
-        const row = document.createElement('tr');
-        const { completedRounds, nickname, score, health } = entry;
-        const round = Number.isSafeInteger(completedRounds) && completedRounds > 0
-          ? format.format(completedRounds)
-          : '—';
-        const values = [(page - 1) * PAGE_SIZE + index + 1, nickname, format.format(score), endless ? round : health + ' HP'];
-        for (const value of values) {
-          const cell = document.createElement('td');
-          cell.textContent = value;
-          row.append(cell);
-        }
-        body.append(row);
-      });
+      render(requestedPage);
+      for (const button of sortButtons) button.disabled = entries.length === 0;
       status.textContent = entries.length ? '' : 'Пока нет результатов. Сыграй первым!';
     } catch (error) {
       if (current !== version || section.hidden) return;
@@ -63,19 +87,41 @@ export function createLeaderboard({ showScreen }) {
       if (current === version) status.classList.remove('leaderboard-loading');
     }
   }
+
+  function openWithDefaultSort() {
+    page = 1;
+    sortColumn = 'place';
+    direction = 'ascending';
+    sortSelected = false;
+    return open();
+  }
+
+  for (const button of sortButtons) {
+    button.addEventListener('click', () => {
+      const column = button.dataset.sort;
+      if (column === sortColumn) {
+        direction = direction === 'ascending' ? 'descending' : 'ascending';
+      } else {
+        sortColumn = column;
+        direction = column === 'place' || column === 'nickname' ? 'ascending' : 'descending';
+      }
+      sortSelected = true;
+      updateSortHeaders();
+      render(1);
+    });
+  }
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
       if (button.dataset.mode === gameMode) return;
       gameMode = button.dataset.mode;
-      page = 1;
       for (const option of modeButtons) option.setAttribute('aria-pressed', String(option === button));
-      void open();
+      void openWithDefaultSort();
     });
   }
-  document.getElementById('open-leaderboard').addEventListener('click', () => open());
+  document.getElementById('open-leaderboard').addEventListener('click', openWithDefaultSort);
   section.querySelector('#refresh-leaderboard').addEventListener('click', () => open(page));
-  previous.addEventListener('click', () => open(page - 1));
-  next.addEventListener('click', () => open(page + 1));
+  previous.addEventListener('click', () => render(page - 1));
+  next.addEventListener('click', () => render(page + 1));
   section.querySelector('#back-home').addEventListener('click', () => {
     version++;
     showScreen('start');

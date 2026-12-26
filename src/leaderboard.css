@@ -95,7 +95,25 @@
 .table-wrap { margin: 20px 0; }
 .leaderboard table { width: 100%; border-collapse: collapse; text-align: left; }
 .leaderboard th, .leaderboard td { padding: 12px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.leaderboard th { color: var(--muted); font-weight: 650; }
+.leaderboard th { padding-block: 0; color: var(--muted); font-weight: 650; }
+.leaderboard th button {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+.leaderboard th button:not(:disabled):hover,
+.leaderboard th[aria-sort] button { color: var(--lavender); }
+.leaderboard th[aria-sort] button::after {
+  display: inline-block;
+  margin-inline-start: .2em;
+}
+.leaderboard th[aria-sort="ascending"] button::after { content: "↑" / ""; }
+.leaderboard th[aria-sort="descending"] button::after { content: "↓" / ""; }
 .leaderboard td:first-child { color: var(--lavender); }
 .leaderboard td:nth-child(3) { color: var(--amber); font-variant-numeric: tabular-nums; }
 .leaderboard-pagination {

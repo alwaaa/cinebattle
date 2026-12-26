@@ -195,3 +195,18 @@ test('the browser refuses to display a classic or unlabelled leaderboard under e
   assert.deepEqual(fetch.mock.calls.map(({ arguments: [url] }) => new URL(url).searchParams.get('mode')),
     ['endless', 'endless', 'endless', 'classic', 'endless']);
 });
+
+test('the full leaderboard loads every page when the API only supports pagination', async t => {
+  const window = globalThis.window;
+  globalThis.window = { location: { hostname: 'alwaaa.github.io' } };
+  t.after(() => { globalThis.window = window; });
+  const { getFullLeaderboard } = await import('../src/results-api.js?full-leaderboard');
+  const first = { nickname: 'Яна', score: 100, health: 0, completedRounds: 4 };
+  const second = { nickname: 'Анна', score: 50, health: 0, completedRounds: 2 };
+  const fetch = t.mock.method(globalThis, 'fetch', async url => {
+    const page = Number(new URL(url).searchParams.get('page'));
+    return Response.json({ entries: [page === 1 ? first : second], page, pages: 2, gameMode: 'endless' });
+  });
+  assert.deepEqual(await getFullLeaderboard('endless'), { entries: [first, second], mode: 'server' });
+  assert.deepEqual(fetch.mock.calls.map(({ arguments: [url] }) => new URL(url).searchParams.get('page')), ['1', '2']);
+});

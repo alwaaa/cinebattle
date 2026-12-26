@@ -115,3 +115,37 @@ test('exact names of other films take priority and ambiguous typos are rejected'
   assert.deepEqual(report.exactConflicts.map(({ answer }) => answer), ['the garden']);
   assert.equal(report.nearbyTitles.length, 2);
 });
+
+test('normalized spellings, typos and strict installments', () => {
+  const cases = [
+    ['Большой Стэн', ['Большой Стен', 'большой стён']],
+    ['Побег из Шоушенка', ['Побег из Шоушэнка']],
+    ['Человек-паук', ['Человек паук'], ['Человек']],
+    ['Миссия: невыполнима', ['Миссия невыполнима']],
+    ['В поисках Немо', ['В поисках Нема'], ['В поисках Дори', 'В поисках', 'поисках Немо']],
+    ['Интерстеллар', ['Интерстелар']],
+    ['Титаник', ['Титнаик', 'Титанник'], ['Тит', '', '   ', '?!']],
+    ['Оппенгеймер', ['Опенгеймер']],
+    ['Чужой', [], ['Чужие']],
+    ['Такси 2', [], ['Такси 3', 'Такси']],
+    ['Рокки 3', [], ['Рокки 4']],
+    ['Rocky III', ['Rokcy Ⅲ'], ['Rocky II', 'Rocky IV']],
+    ['Властелин колец: Братство кольца', [], ['Властелин колец: Две крепости']],
+    ["Ocean’s Eleven", ["OCEAN'S ELEVEN", 'Oceans Elevne']]
+  ];
+  const movies = cases.map(([title]) => ({ title }));
+  const index = createAnswerIndex(movies);
+  cases.forEach(([, correct, wrong = []], i) => verify(index, movies[i], correct, wrong));
+});
+
+test('one shared budget by title length, excluding spaces and optional year', () => {
+  for (const [length, limit] of [[4, 0], [5, 1], [9, 1], [10, 2], [19, 2], [20, 3]]) {
+    const title = 'abcdefghijklmnopqrst'.slice(0, length);
+    const movie = { title, year: 2005 };
+    const index = createAnswerIndex([movie]);
+    const typo = count => 'z'.repeat(count) + title.slice(count);
+    verify(index, movie, [typo(limit)], [typo(limit + 1), typo(limit + 1) + ' 2005']);
+  }
+  const movie = { title: 'Black Swan' };
+  verify(createAnswerIndex([movie]), movie, ['Blak Swan'], ['Blak Swon']);
+});

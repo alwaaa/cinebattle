@@ -48,24 +48,49 @@ function icon(item) {
   return node;
 }
 
+const rewardEffects = {
+  popcorn: ['+20 HP'],
+  directors_cut: ['+1 секунда к таймеру', 'В каждом раунде'],
+  second_take: ['Защита от ошибки', 'На один неправильный ответ'],
+  premiere: ['+50% очков', 'За ответы быстрее 3 секунд'],
+  perfect_take: ['+0,15 к множителю за верный ответ', 'Ошибка сбрасывает бонус'],
+  devils_deal: ['+1,5 к множителю очков', '−50% текущего здоровья'],
+  adrenaline: ['×2 к очкам', 'При 10 HP или меньше'],
+  race_against_time: ['+50% очков', '−30% времени на ответ'],
+  directors_clapper: ['+15 HP', 'За каждый 3-й верный ответ подряд'],
+  large_cola: ['+1 секунда в следующем раунде', 'После ошибки'],
+  burning_ticket: ['+1 к множителю очков', '+50% урона за ошибки'],
+  full_house: ['+0,75 к множителю очков', 'При полном здоровье'],
+  stunt_double: ['Остаётся 1 HP при смертельном уроне', 'Расходует 1 заряд'],
+  post_credits: ['+100% очков за верный ответ', 'В каждом 5-м раунде'],
+  energy_drink: ['+5 HP', 'За верный ответ быстрее 3 секунд'],
+  sequel: ['+0,75 к множителю очков', 'Если прошлый фильм угадан быстрее 3 секунд'],
+  low_budget: ['−50% урона за ошибки, −25% к получаемым очкам', 'Можно взять один раз'],
+  hero_return: ['+75% очков', 'После неудачного раунда'],
+};
+
+function effectLine(text, className) {
+  const line = label('span', '', className);
+  const parts = text.split(/([+−-]?\d+(?:[,.]\d+)?%?)/);
+  parts.forEach((part, index) => {
+    line.append(index % 2 ? label('b', part) : part);
+  });
+  return line;
+}
+
 export function renderReward(container, choices, onChoose) {
   container.replaceChildren(...choices.map(item => {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'item-card';
-    const art = label('span', '', 'item-art');
-    const photo = document.createElement('img');
-    photo.alt = '';
-    photo.src = new URL(`../images/props/${item.id.replaceAll('_', '-')}.jpg`, import.meta.url);
-    art.append(photo);
-    const description = label('span', item.description, 'item-description');
-    if (item.id === 'devils_deal') {
-      description.replaceChildren(
-        label('span', '+1,5 к множителю очков'),
-        label('span', '−50% текущего здоровья', 'item-cost'),
-      );
+    const description = label('span', '', 'item-description');
+    const [effect, detail] = rewardEffects[item.id] ?? [item.description];
+    description.append(effectLine(effect));
+    if (detail) {
+      const tone = item.id === 'devils_deal' ? 'item-cost' : 'item-condition';
+      description.append(effectLine(detail, tone));
     }
-    card.append(art, label('strong', item.name), description);
+    card.append(icon(item), label('strong', item.name), description);
     card.addEventListener('click', () => onChoose(item));
     return card;
   }));

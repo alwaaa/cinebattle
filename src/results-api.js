@@ -2,6 +2,8 @@ import { createPendingResults, getLocalLeaderboard, saveLocalResult } from './lo
 import { LEADERBOARD_LIMIT, paginateResults } from './leaderboard-pages.js';
 import { apiBase } from './api-base.js';
 import { CLASSIC_MODE } from './classic-mode.js';
+import { resultMode } from './game-modes.js';
+import { topTenPlace } from './rank-results.js';
 
 let mode;
 
@@ -59,15 +61,16 @@ function retryAfterMs(value) {
 
 async function sendResult(result) {
   if (mode !== 'local') {
-    const response = await request('/api/results', {
+    const response = await request('/api/results?includePlace=1', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(result)
     });
     const html = response.headers.get('Content-Type')?.includes('text/html');
-    if (response.ok && !html && (await response.json())?.saved === true) {
+    const receipt = response.ok && !html ? await response.json() : null;
+    if (receipt?.saved === true) {
       mode = 'server';
-      return { status: 'saved' };
+      return { status: 'saved', place: receipt.place };
     }
     if ([400, 422].includes(response.status) && !html) {
       const error = await response.json().catch(() => null);
@@ -78,7 +81,7 @@ async function sendResult(result) {
     if (mode !== 'local') return { status: 'retry', delay: retryAfterMs(response.headers.get('Retry-After')) };
   }
   saveLocalResult(result);
-  return { status: 'local' };
+  return { status: 'local', place: topTenPlace(getLocalLeaderboard(resultMode(result)), result.id) };
 }
 
 export function createResultQueue({
@@ -88,8 +91,8 @@ export function createResultQueue({
 } = {}) {
   let running = false, addedDuringSend = false, retries = 0, timer, blockedUntil = 0;
 
-  function report({ result, durable }, status) {
-    onStatus({ id: result.id, durable, status });
+  function report({ result, durable }, status, place) {
+    onStatus({ id: result.id, durable, status, ...(place == null ? {} : { place }) });
   }
 
   function schedule(delay) {
@@ -131,7 +134,7 @@ export function createResultQueue({
             return;
           }
           pending.settle(entry.result, outcome.status === 'rejected');
-          report(entry, outcome.status);
+          report(entry, outcome.status, outcome.place);
         }
       } while (addedDuringSend);
       retries = 0;

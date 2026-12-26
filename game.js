@@ -329,7 +329,7 @@ function settle(correct, elapsed, skipped = false) {
   }, 1250);
 }
 const resultQueue = createResultQueue({
-  onStatus({ id, status, durable }) {
+  onStatus({ id, status, durable, place }) {
     if (id !== finishedResultId) return;
     const messages = {
       sending: 'Сохраняем результат…',
@@ -342,6 +342,12 @@ const resultQueue = createResultQueue({
     };
     $('save-status').textContent = messages[status];
     $('retry-save').hidden = status !== 'queued';
+    const rank = $('end-rank');
+    const inTopTen = Number.isInteger(place) && place >= 1 && place <= 10;
+    rank.textContent = inTopTen
+      ? `${place}-е место в ${status === 'local' ? 'локальном рейтинге' : 'рейтинге'}`
+      : '';
+    rank.hidden = !inTopTen;
   }
 });
 function queueFinishedResult() {

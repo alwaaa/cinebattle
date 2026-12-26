@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createResultStore } from './store.js';
 import { createPostgresPool, createPostgresStore, logDatabaseError } from './postgres-store.js';
 import { validateResult } from './results.js';
-import { rankResults } from '../src/rank-results.js';
+import { rankResults, topTenPlace } from '../src/rank-results.js';
 import { LEADERBOARD_LIMIT, PAGE_SIZE, paginateResults } from '../src/leaderboard-pages.js';
 import { listCatalog } from './catalog-store.js';
 import { loadLocalEnv } from './env.js';
@@ -109,6 +109,10 @@ export function createAppServer({
         try { result = validateResult(await readJson(req)); }
         catch { return json(res, 400, { code: 'INVALID_RESULT', error: 'Некорректный результат.' }); }
         await store.add(result);
+        if (url.searchParams.get('includePlace') === '1') {
+          const entries = rankResults(await store.list(result.mode));
+          return json(res, 201, { saved: true, place: topTenPlace(entries, result.id) });
+        }
         return json(res, 201, { saved: true });
       }
       if (path.startsWith('/api/')) return json(res, 404, { error: 'Не найдено.' });

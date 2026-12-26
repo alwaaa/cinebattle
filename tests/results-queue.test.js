@@ -131,13 +131,14 @@ test('HTTP handling requires an explicit save or validation response', async t =
     Response.json({ error: 'Ошибка сервера.' }, { status: 503 }),
     Response.json({}, { status: 429 }),
     Response.json({ code: 'INVALID_RESULT' }, { status: 400 }),
-    Response.json({ saved: true }, { status: 201 })
+    Response.json({ saved: true, place: 10 }, { status: 201 })
   ];
   const fetch = t.mock.method(globalThis, 'fetch', async () => responses.shift());
   const pending = createPendingResults(() => memory);
   pending.add(result('a'));
   pending.add(result('b'));
-  const queue = createResultQueue({ pending, online: () => true, retryDelays: [] });
+  const statuses = t.mock.fn();
+  const queue = createResultQueue({ pending, online: () => true, retryDelays: [], onStatus: statuses });
   for (let attempt = 0; attempt < 4; attempt++) {
     await queue.resume();
     assert.equal(pending.list().length, 2);
@@ -147,7 +148,10 @@ test('HTTP handling requires an explicit save or validation response', async t =
   assert.equal(memory.length, 1);
   assert.deepEqual(fetch.mock.calls.map(({ arguments: [url, options] }) => [
     url, options.method, JSON.parse(options.body).id[0]
-  ]), ['a', 'a', 'a', 'a', 'a', 'b'].map(id => ['https://cinebattle.onrender.com/api/results', 'POST', id]));
+  ]), ['a', 'a', 'a', 'a', 'a', 'b'].map(id => ['https://cinebattle.onrender.com/api/results?includePlace=1', 'POST', id]));
+  assert.deepEqual(statuses.mock.calls.at(-1).arguments, [
+    { id: result('b').id, durable: true, status: 'saved', place: 10 }
+  ]);
 });
 
 test('a static preview still saves results to its local leaderboard', async t => {

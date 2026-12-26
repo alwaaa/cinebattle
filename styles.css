@@ -665,6 +665,7 @@ input::placeholder { color: var(--muted); }
 .end-stats strong { font-size: 20px; }
 #save-status { margin: 0 0 15px; }
 #retry-save { margin-bottom: 10px; }
+.end-rank { font-size: 1.15rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 .finish .primary, #finish-home { width: 100%; }
 #finish-home { margin-top: 9px; }
 footer {

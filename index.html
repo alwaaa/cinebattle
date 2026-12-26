@@ -11,7 +11,9 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400..900;1,900&amp;display=swap" />
         <link rel="stylesheet" href="styles.css" />
         <link rel="stylesheet" href="src/leaderboard.css" />
+        <link rel="stylesheet" href="src/spotlights.css" />
         <script type="module" src="game.js"></script>
+        <script type="module" src="src/spotlights.js"></script>
     </head>
     <body>
         <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -22,6 +24,7 @@
             <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
             <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
         </svg>
+        <canvas class="spotlights" aria-hidden="true" hidden></canvas>
         <main class="shell">
             <header class="top">
                 <button class="brand" id="brand-home" type="button" aria-label="CineBattle — на главную">

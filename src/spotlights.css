@@ -1,0 +1,12 @@
+body:has(> .spotlights:not([hidden])) {
+  isolation: isolate;
+}
+
+.spotlights {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

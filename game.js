@@ -299,7 +299,7 @@ function settle(correct, elapsed, skipped = false) {
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
   const tone = showGameOver && !valid ? 'bad' : outcome;
-  $('round-result').className = 'round-result ' + tone + (showGameOver ? ' game-over' : '');
+  $('round-result').className = 'round-result ' + tone;
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = currentRound.title;

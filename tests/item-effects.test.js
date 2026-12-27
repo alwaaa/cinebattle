@@ -167,10 +167,10 @@ test('low-budget cinema is unique and rounds final damage and score after the ot
   const budget = take(clean, 'low_budget');
   assert.equal(take(budget, 'low_budget'), budget);
   assert.ok(!eligibleItems(budget.health, budget.maxHealth, { state: budget }).some(item => item.id === 'low_budget'));
-  assert.equal(skipRound(budget).health, 90);
+  assert.equal(skipRound(budget).health, 85);
   const burning = take(budget, 'burning_ticket');
-  assert.equal(skipRound(burning).health, 85);
-  assert.equal(applyItemDamage(burning.inventory, { state: burning, baseDamage: 6 }).health, 95);
+  assert.equal(skipRound(burning).health, 77);
+  assert.equal(applyItemDamage(burning.inventory, { state: burning, baseDamage: 6 }).health, 93);
   const shielded = take(burning, 'second_take');
   assert.equal(skipRound(shielded).health, 100);
   const extended = take(burning, 'directors_cut');

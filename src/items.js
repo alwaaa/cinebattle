@@ -42,8 +42,8 @@ export const ITEMS = Object.freeze([
     { fastHeal: 5, thresholdMs: 3000 }),
   item('sequel', '🔁', 'Сиквел', '+0,75 к множителю очков, если предыдущий фильм угадан быстрее 3 секунд.',
     { previousFastScoreAdd: 0.75, thresholdMs: 3000 }),
-  item('low_budget', '💸', 'Низкобюджетное кино', 'Вдвое снижает урон за ошибки и уменьшает получаемые очки на 25%. Можно взять один раз.',
-    { mistakeDamageFactor: 0.5, scoreFactor: 0.75, unique: true }),
+  item('low_budget', '💸', 'Низкобюджетное кино', 'Снижает урон за ошибки на 25% и уменьшает получаемые очки на 25%. Можно взять один раз.',
+    { mistakeDamageFactor: 0.75, scoreFactor: 0.75, unique: true }),
   item('hero_return', '🦸', 'Возвращение героя', '+75% очков после неудачного раунда',
     { previousFailureScore: 0.75 })
 ]);

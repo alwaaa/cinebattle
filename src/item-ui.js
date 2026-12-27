@@ -27,15 +27,79 @@ const rewardEffects = {
   large_cola: ['+3 секунды в следующем раунде', 'После ошибки'],
   burning_ticket: ['+1 к множителю очков', '+50% урона за ошибки'],
   full_house: ['+0,75 к множителю очков', 'При полном здоровье'],
-  stunt_double: ['Остаётся 1 HP при смертельном уроне', 'Расходует 1 заряд'],
+  stunt_double: ['Остаётся 1 HP при смертельном уроне'],
   post_credits: ['+150% очков за верный ответ', 'В каждом 5-м раунде'],
   energy_drink: ['+4 HP', 'За верный ответ быстрее 3 секунд'],
   sequel: ['+0,75 к множителю очков', 'Если прошлый фильм угадан быстрее 3 секунд'],
-  low_budget: ['−25% урона за ошибки, −15% к получаемым очкам', 'Можно взять один раз'],
+  low_budget: ['−25% урона за ошибки, −15% к получаемым очкам'],
   hero_return: ['+100% очков', 'После неудачного раунда'],
-  blood_contract: ['+100% очков', '−7 HP за каждый верный ответ. Уникальный'],
-  big_popcorn: ['+50 HP', '−0,25 к базовому множителю до конца забега, минимум ×0,5. Можно взять не более 2 раз'],
+  blood_contract: ['+100% очков', '−7 HP за каждый верный ответ'],
+  big_popcorn: ['+50 HP', '−0,25 к базовому множителю до конца забега, минимум ×0,5'],
 };
+
+function itemStatuses({ effects }) {
+  const charged = effects.shield || effects.lethalGuard || effects.skipGuard || effects.streakGuard;
+  const statuses = effects.instant
+    ? [['Сразу', 'Применяется при получении.']]
+    : charged
+      ? [['1 заряд', 'Один экземпляр даёт один заряд. Заряд расходуется при срабатывании эффекта.']]
+      : [['На весь забег', 'Действует до конца забега.']];
+  if (effects.unique) statuses.push(['Уникальный', 'Можно взять только один раз за забег. После получения больше не появляется при выборе предметов.']);
+  if (effects.runLimit) statuses.push([`Лимит: ${effects.runLimit}`, `Можно взять не более ${effects.runLimit} раз за забег. После достижения лимита больше не появляется при выборе предметов.`]);
+  return statuses;
+}
+
+let disposeReward = () => {};
+
+function rewardTooltip() {
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const tooltip = label('div', '', 'item-status-tooltip');
+  tooltip.id = 'item-status-tooltip';
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.hidden = true;
+  document.body.append(tooltip);
+  let active;
+  let closeTimer;
+  function hide() {
+    clearTimeout(closeTimer);
+    active?.removeAttribute('aria-describedby');
+    active = null;
+    tooltip.hidden = true;
+  }
+  function show(badge, text) {
+    hide();
+    active = badge;
+    tooltip.textContent = text;
+    tooltip.hidden = false;
+    badge.setAttribute('aria-describedby', tooltip.id);
+    const rect = badge.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    const box = tooltip.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - box.width / 2, width - box.width - 8))}px`;
+    const top = rect.bottom + 8;
+    tooltip.style.top = `${Math.max(8, top + box.height <= height - 8 ? top : rect.top - box.height - 8)}px`;
+  }
+  const scheduleHide = () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(hide, 80);
+  };
+  tooltip.addEventListener('pointerenter', () => clearTimeout(closeTimer), options);
+  tooltip.addEventListener('pointerleave', scheduleHide, options);
+  document.addEventListener('pointerdown', event => {
+    if (!active?.contains(event.target) && !tooltip.contains(event.target)) hide();
+  }, options);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, options);
+  window.addEventListener('resize', hide, options);
+  window.addEventListener('scroll', hide, { ...options, capture: true });
+  disposeReward = () => {
+    hide();
+    controller.abort();
+    tooltip.remove();
+  };
+  return { show, hide, scheduleHide };
+}
 
 function effectLine(text, className) {
   const line = label('span', '', className);
@@ -47,20 +111,44 @@ function effectLine(text, className) {
 }
 
 export function renderReward(container, choices, onChoose) {
+  disposeReward();
+  const tooltip = rewardTooltip();
   container.replaceChildren(...choices.map(item => {
-    const card = document.createElement('button');
-    card.type = 'button';
+    const card = document.createElement('div');
     card.className = 'item-card';
+    const title = label('strong', item.name);
+    title.id = `reward-title-${item.id}`;
+    const choose = label('button', '', 'item-choice');
+    choose.type = 'button';
+    choose.setAttribute('aria-labelledby', title.id);
+    choose.setAttribute('aria-describedby', `reward-effect-${item.id}`);
+    const statuses = label('span', '', 'item-statuses');
+    for (const [text, explanation] of itemStatuses(item)) {
+      const badge = label('button', text, 'item-status');
+      badge.type = 'button';
+      badge.setAttribute('aria-label', `${text}. ${explanation}`);
+      badge.addEventListener('pointerenter', () => tooltip.show(badge, explanation));
+      badge.addEventListener('pointerleave', tooltip.scheduleHide);
+      badge.addEventListener('focus', () => tooltip.show(badge, explanation));
+      badge.addEventListener('blur', tooltip.hide);
+      badge.addEventListener('click', () => tooltip.show(badge, explanation));
+      statuses.append(badge);
+    }
     const description = label('span', '', 'item-description');
-    const [effect, detail] = rewardEffects[item.id] ?? [item.description];
+    description.id = `reward-effect-${item.id}`;
+    const cleanDescription = item.description.replace(/\s*Уникальн(?:ый|ая|ое)\./g, '').replace(/\s*Расходует один заряд\./g, '');
+    const [effect, detail] = rewardEffects[item.id] ?? [cleanDescription];
     description.append(effectLine(effect));
     if (detail) {
       const { healthFactor, correctDamage, baseScorePenaltyHundredths } = item.effects;
       const tone = healthFactor || correctDamage || baseScorePenaltyHundredths ? 'item-cost' : 'item-condition';
       description.append(effectLine(detail, tone));
     }
-    card.append(icon(item), label('strong', item.name), description);
-    card.addEventListener('click', () => onChoose(item));
+    card.append(choose, icon(item), title, statuses, description);
+    choose.addEventListener('click', () => {
+      disposeReward();
+      onChoose(item);
+    });
     return card;
   }));
 }

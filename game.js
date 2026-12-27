@@ -199,7 +199,7 @@ function openReward() {
   renderReward(choices, offer, item => {
     if (phase !== 'reward' || reward !== offer) return;
     reward = null;
-    for (const card of choices.children) card.disabled = true;
+    for (const button of choices.querySelectorAll('button')) button.disabled = true;
     const previousHealth = state.health;
     state = acquireItem(state, item, context);
     selectedItemId = item.id;

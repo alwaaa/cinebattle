@@ -2,6 +2,7 @@ import { getFullLeaderboard, LeaderboardModeUnavailableError } from './results-a
 import { paginateResults, sortLeaderboard } from './leaderboard-pages.js';
 import { CLASSIC_MODE } from './classic-mode.js';
 import { ENDLESS_MODE } from './endless-mode.js';
+import { createLeaderboardItems } from './leaderboard-items.js';
 
 export function createLeaderboard({ showScreen }) {
   const section = document.getElementById('leaderboard');
@@ -14,6 +15,7 @@ export function createLeaderboard({ showScreen }) {
   const pageNumber = section.querySelector('#page-number');
   const modeButtons = section.querySelectorAll('[data-mode]');
   const sortButtons = section.querySelectorAll('[data-sort]');
+  const itemHistory = createLeaderboardItems(document.getElementById('leaderboard-items-dialog'));
   const format = new Intl.NumberFormat('ru-RU');
   let gameMode = CLASSIC_MODE.id;
   let results = [];
@@ -40,8 +42,9 @@ export function createLeaderboard({ showScreen }) {
     previous.disabled = page <= 1;
     next.disabled = page >= pages;
     pageNumber.textContent = `Страница ${page} из ${pages}`;
+    itemHistory.hideTooltip();
     body.replaceChildren();
-    for (const { place, completedRounds, nickname, score, health } of entries) {
+    for (const { place, completedRounds, nickname, score, health, items } of entries) {
       const row = document.createElement('tr');
       const round = Number.isSafeInteger(completedRounds) && completedRounds > 0
         ? format.format(completedRounds)
@@ -51,6 +54,7 @@ export function createLeaderboard({ showScreen }) {
         cell.textContent = value;
         row.append(cell);
       }
+      row.append(itemHistory.render(items));
       body.append(row);
     }
   }
@@ -58,6 +62,7 @@ export function createLeaderboard({ showScreen }) {
   async function open(requestedPage = 1) {
     showScreen('leaderboard');
     const current = ++version;
+    itemHistory.hideTooltip();
     body.replaceChildren();
     runStat.textContent = gameMode === ENDLESS_MODE.id ? 'Раунд' : 'Здоровье';
     updateSortHeaders();
@@ -124,6 +129,7 @@ export function createLeaderboard({ showScreen }) {
   next.addEventListener('click', () => render(page + 1));
   section.querySelector('#back-home').addEventListener('click', () => {
     version++;
+    itemHistory.hideTooltip();
     showScreen('start');
     document.getElementById('open-leaderboard').focus();
   });

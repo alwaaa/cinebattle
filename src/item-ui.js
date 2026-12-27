@@ -8,7 +8,7 @@ function label(tag, text, className) {
   return node;
 }
 
-function icon(item) {
+export function itemIcon(item) {
   const node = label('span', item.icon, 'item-icon');
   node.setAttribute('aria-hidden', 'true');
   return node;
@@ -51,11 +51,11 @@ function itemStatuses({ effects }) {
 
 let disposeReward = () => {};
 
-function rewardTooltip() {
+export function createItemTooltip(id) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const tooltip = label('div', '', 'item-status-tooltip');
-  tooltip.id = 'item-status-tooltip';
+  tooltip.id = id;
   tooltip.setAttribute('role', 'tooltip');
   tooltip.hidden = true;
   document.body.append(tooltip);
@@ -67,10 +67,10 @@ function rewardTooltip() {
     active = null;
     tooltip.hidden = true;
   }
-  function show(badge, text) {
+  function show(badge, content) {
     hide();
     active = badge;
-    tooltip.textContent = text;
+    tooltip.replaceChildren(content);
     tooltip.hidden = false;
     badge.setAttribute('aria-describedby', tooltip.id);
     const rect = badge.getBoundingClientRect();
@@ -93,12 +93,12 @@ function rewardTooltip() {
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, options);
   window.addEventListener('resize', hide, options);
   window.addEventListener('scroll', hide, { ...options, capture: true });
-  disposeReward = () => {
+  function dispose() {
     hide();
     controller.abort();
     tooltip.remove();
-  };
-  return { show, hide, scheduleHide };
+  }
+  return { show, hide, scheduleHide, dispose };
 }
 
 function effectLine(text, className) {
@@ -112,7 +112,8 @@ function effectLine(text, className) {
 
 export function renderReward(container, choices, onChoose) {
   disposeReward();
-  const tooltip = rewardTooltip();
+  const tooltip = createItemTooltip('item-status-tooltip');
+  disposeReward = tooltip.dispose;
   container.replaceChildren(...choices.map(item => {
     const card = document.createElement('div');
     card.className = 'item-card';
@@ -144,7 +145,7 @@ export function renderReward(container, choices, onChoose) {
       const tone = healthFactor || correctDamage || baseScorePenaltyHundredths ? 'item-cost' : 'item-condition';
       description.append(effectLine(detail, tone));
     }
-    card.append(choose, icon(item), title, statuses, description);
+    card.append(choose, itemIcon(item), title, statuses, description);
     choose.addEventListener('click', () => {
       disposeReward();
       onChoose(item);
@@ -159,7 +160,7 @@ export function createItemCatalogPage(items) {
   list.append(...items.map(item => {
     const card = label('li', '', 'item-catalog-card');
     const heading = label('div', '', 'item-catalog-heading');
-    heading.append(icon(item), label('h2', item.name));
+    heading.append(itemIcon(item), label('h2', item.name));
     const details = label('div', '', 'item-catalog-details');
     for (const [status, explanation] of itemStatuses(item)) {
       const detail = label('p', '', 'item-catalog-detail');
@@ -190,7 +191,7 @@ export function renderInventory(section, inventory, mods) {
       button.type = 'button';
       button.setAttribute('aria-label', `${item.name}. ${countLabel}`);
       button.setAttribute('aria-describedby', effect.id);
-      button.append(icon(item));
+      button.append(itemIcon(item));
       if (count > 1 || hasCharges) {
         const badge = label('span', '×' + count, 'inventory-count');
         badge.setAttribute('aria-hidden', 'true');

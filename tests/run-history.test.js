@@ -10,7 +10,7 @@ import { acquireItem } from '../src/inventory.js';
 import { ITEMS } from '../src/items.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
-import { MAX_RECORDED_ROUNDS, RESULT_BODY_LIMIT } from '../src/run-history.js';
+import { createRunHistory, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS, RESULT_BODY_LIMIT } from '../src/run-history.js';
 
 function play(mode, roundHistory) {
   let state = createRun();
@@ -98,6 +98,40 @@ test('classic replay rejects a third big popcorn acquisition even if it supplies
   assert.throws(() => validateResult(invalid), /история/);
 });
 
+test('a finished run keeps the starter, spent charges and repeated instant rewards in pickup order', () => {
+  const rounds = [
+    ['mistake', 500, 'second_take'], ['mistake', 500],
+    ['correct', 500, 'popcorn'], ['mistake', 500],
+    ['correct', 500, 'popcorn'], ['correct', 500],
+    ['correct', 500, 'golden_ticket'], ['correct', 500],
+    ['correct', 500, 'golden_ticket'], ['correct', 500]
+  ];
+  const history = createRunHistory();
+  for (const round of rounds) history.record(...round);
+  const result = play(CLASSIC_MODE, rounds);
+  const items = ['second_take', 'popcorn', 'popcorn', 'golden_ticket', 'golden_ticket'];
+  assert.deepEqual(history.result(), { roundHistory: rounds, items });
+  assert.deepEqual(validateResult({ ...result, ...history.result() }).items, items);
+  assert.deepEqual(createRunHistory().result().items, []);
+});
+
+test('endless item history survives the replay limit and keeps the score submittable beyond its own limit', () => {
+  const history = createRunHistory();
+  for (let round = 0; round < MAX_RESULT_ITEMS * ENDLESS_MODE.rewardEvery; round++) {
+    history.record('correct', 0, round % ENDLESS_MODE.rewardEvery === 0 ? 'golden_ticket' : undefined);
+  }
+  const expected = Array(MAX_RESULT_ITEMS).fill('golden_ticket');
+  assert.deepEqual(history.result(), { items: expected });
+  const completedRounds = MAX_RESULT_ITEMS * ENDLESS_MODE.rewardEvery;
+  const result = { id: 'b'.repeat(32), anonymous: true, mode: 'endless', completedRounds, health: 0, score: 0 };
+  assert.deepEqual(validateResult({ ...result, ...history.result() }).items, expected);
+  for (const items of [[...expected, 'oscar'], 'oscar', [null], ['golden_ticket\n'], ['a'.repeat(49)]]) {
+    assert.throws(() => validateResult({ ...result, items }), /история предметов/);
+  }
+  history.record('mistake', 0, 'oscar');
+  assert.deepEqual(history.result(), {});
+});
+
 test('the replay budget keeps request size bounded while legacy result payloads are accepted', () => {
   const mode = ENDLESS_MODE.id;
   const result = { id: 'b'.repeat(32), anonymous: true, mode, completedRounds: MAX_RECORDED_ROUNDS + 1, health: 0, score: 0 };
@@ -131,8 +165,15 @@ test('the results endpoint accepts and validates an endless replay larger than a
   const submit = input => fetch(base + '/api/results', { method: 'POST', body: JSON.stringify(input) });
   assert.equal((await submit({ ...result, score: result.score + 1 })).status, 400);
   assert.equal((await submit(result)).status, 201);
+  const items = Array(MAX_RESULT_ITEMS).fill('perfect_script');
+  const completedRounds = MAX_RESULT_ITEMS * ENDLESS_MODE.rewardEvery;
+  const longRun = { ...result, id: 'c'.repeat(32), roundHistory: undefined, completedRounds, items, score: 1 };
+  assert.ok(Buffer.byteLength(JSON.stringify(longRun)) > 4096);
+  assert.equal((await submit(longRun)).status, 201);
   const board = await fetch(base + '/api/leaderboard?mode=endless');
-  const [entry] = await board.json();
+  const [entry, itemsOnly] = await board.json();
   assert.equal(entry.score, result.score);
   assert.equal(entry.completedRounds, result.completedRounds);
+  assert.equal(Object.hasOwn(entry, 'items'), false);
+  assert.deepEqual(itemsOnly.items, items);
 });

@@ -24,9 +24,10 @@ function json(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
-function leaderboardEntry({ nickname, score, health, completedRounds }, mode) {
+function leaderboardEntry({ nickname, score, health, completedRounds, items }, mode) {
   const entry = { nickname, score, health };
   if (mode === ENDLESS_MODE.id && completedRounds != null) entry.completedRounds = completedRounds;
+  if (Array.isArray(items)) entry.items = items;
   return entry;
 }
 
@@ -39,7 +40,9 @@ async function readJson(req) {
     chunks.push(chunk);
   }
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  if (length > 4096 && input?.roundHistory === undefined) throw new Error('Слишком большой запрос.');
+  if (length > 4096 && input?.roundHistory === undefined && !Array.isArray(input?.items)) {
+    throw new Error('Слишком большой запрос.');
+  }
   return input;
 }
 

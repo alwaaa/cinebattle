@@ -35,6 +35,7 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
         health integer NOT NULL,
         mode text NOT NULL DEFAULT 'classic',
         completed_rounds bigint,
+        items jsonb,
         created_at timestamptz NOT NULL DEFAULT now()
       )
     `).then(() => pool.query(`
@@ -51,7 +52,7 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
       await initialize();
       const { rows } = await pool.query(`
         WITH top AS (
-          SELECT id, nickname, score, health, completed_rounds, created_at FROM game_results
+          SELECT id, nickname, score, health, completed_rounds, items, created_at FROM game_results
           WHERE mode = $4
           ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1
         ), bounds AS (
@@ -61,7 +62,8 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
           LIMIT $2::int OFFSET (SELECT (least($3::int, greatest(1, ceil(total::numeric / $2::int)::int)) - 1) * $2::int FROM bounds)
         )
         SELECT total, coalesce((SELECT json_agg(json_build_object(
-          'nickname', nickname, 'score', score::text, 'health', health, 'completedRounds', completed_rounds
+          'nickname', nickname, 'score', score::text, 'health', health,
+          'completedRounds', completed_rounds, 'items', items
         ) ORDER BY score DESC, health DESC, created_at ASC, id ASC) FROM selected), '[]'::json) AS entries
         FROM bounds
       `, [LEADERBOARD_LIMIT, PAGE_SIZE, page, mode]);
@@ -75,7 +77,7 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
     async list(mode = CLASSIC_MODE.id) {
       await initialize();
       const { rows } = await pool.query(
-        `SELECT id, nickname, anonymous, score, health, mode, completed_rounds, created_at FROM game_results
+        `SELECT id, nickname, anonymous, score, health, mode, completed_rounds, items, created_at FROM game_results
          WHERE mode = $2 ORDER BY score DESC, health DESC, created_at ASC, id ASC LIMIT $1`,
         [LEADERBOARD_LIMIT, mode]
       );
@@ -87,10 +89,10 @@ export function createPostgresStore(connectionString, pool = createPostgresPool(
     async add(result) {
       await initialize();
       await pool.query(
-        `INSERT INTO game_results (id, nickname, anonymous, score, health, mode, completed_rounds)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
+        `INSERT INTO game_results (id, nickname, anonymous, score, health, mode, completed_rounds, items)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb) ON CONFLICT (id) DO NOTHING`,
         [result.id, result.nickname, result.anonymous, result.score, result.health,
-          resultMode(result), result.completedRounds ?? null]
+          resultMode(result), result.completedRounds ?? null, result.items ? JSON.stringify(result.items) : null]
       );
     },
     close() { return pool.end(); }

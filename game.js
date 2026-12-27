@@ -5,7 +5,7 @@ import { createRun, isRewardRound, isRunFinished, resolveRound, rewardChoices, r
 import { acquireItem, itemModifiers } from './src/inventory.js';
 import { ITEMS } from './src/items.js';
 import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
-import { MAX_RECORDED_ROUNDS } from './src/run-history.js';
+import { createRunHistory } from './src/run-history.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { createResultQueue } from './src/results-api.js';
@@ -53,7 +53,7 @@ const timeTrack = $('time-track');
 const answerHint = 'Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.';
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
-let roundHistory, selectedItemId;
+let runHistory, selectedItemId;
 let startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
@@ -165,7 +165,7 @@ async function start(selectedMode, createRoundSource) {
     roundSource = source;
     state = createRun();
     completedRounds = 0;
-    roundHistory = [];
+    runHistory = createRunHistory();
     selectedItemId = undefined;
     results = mode === CLASSIC_MODE ? [] : null;
     $('round-total').textContent = results ? ' / ' + mode.rounds : '';
@@ -202,8 +202,9 @@ function openReward() {
     reward = null;
     for (const button of choices.querySelectorAll('button')) button.disabled = true;
     const previousHealth = state.health;
-    state = acquireItem(state, item, context);
-    selectedItemId = item.id;
+    const updated = acquireItem(state, item, context);
+    if (updated !== state) selectedItemId = item.id;
+    state = updated;
     $('reward').hidden = true;
     choices.replaceChildren();
     nextRound();
@@ -278,13 +279,7 @@ function settle(correct, elapsed, skipped = false) {
   });
   const { valid, earned, damageFeedback, ...nextState } = result;
   state = nextState;
-  if (roundHistory && completedRounds < MAX_RECORDED_ROUNDS) {
-    const recorded = [state.inventory.previousRound.outcome, elapsed];
-    if (selectedItemId !== undefined) recorded.push(selectedItemId);
-    roundHistory.push(recorded);
-  } else {
-    roundHistory = null;
-  }
+  runHistory.record(state.inventory.previousRound.outcome, elapsed, selectedItemId);
   selectedItemId = undefined;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
   if (results) results[completedRounds] = outcome;
@@ -378,7 +373,7 @@ function queueFinishedResult() {
   finishedResultId = id;
   resultQueue.add({
     ...player, score: state.score, health: state.health, id, mode: mode.id, completedRounds,
-    ...(roundHistory && { roundHistory })
+    ...runHistory.result()
   });
 }
 function end() {

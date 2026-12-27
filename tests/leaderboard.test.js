@@ -197,13 +197,15 @@ test('API сохраняет результаты, не дублирует по�
     assert.deepEqual(page, { entries: [{ nickname: 'Киноман', score: 12000, health: 80 }], page: 1, pages: 1 });
     assert.equal((await fetch(base + '/api/leaderboard?page=0')).status, 400);
     assert.equal((await post(sample)).status, 201);
-    assert.equal((await post({ ...sample, id: 'b'.repeat(32), anonymous: true, score: 14000 })).status, 201);
-    assert.equal((await post({ ...sample, id: 'c'.repeat(32), score: 82500, health: 150 })).status, 201);
+    const items = ['golden_ticket', 'popcorn', 'retired_item', 'popcorn'];
+    assert.equal((await post({ ...sample, id: 'b'.repeat(32), anonymous: true, score: 14000, items })).status, 201);
+    assert.equal((await post({ ...sample, id: 'c'.repeat(32), score: 82500, health: 150, items: [] })).status, 201);
+    assert.equal((await post({ ...sample, items: ['<img>'] })).status, 400);
     assert.equal((await post({ ...sample, score: 2 ** 31 })).status, 400);
     const entries = await (await fetch(base + '/api/leaderboard')).json();
     assert.deepEqual(entries, [
-      { nickname: 'Киноман', score: 82500, health: 150 },
-      { nickname: ANONYMOUS_NAME, score: 14000, health: 80 },
+      { nickname: 'Киноман', score: 82500, health: 150, items: [] },
+      { nickname: ANONYMOUS_NAME, score: 14000, health: 80, items },
       { nickname: 'Киноман', score: 12000, health: 80 }
     ]);
   } finally {

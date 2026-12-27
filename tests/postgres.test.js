@@ -49,31 +49,40 @@ test('database failures are sanitized and later requests can recover', async t =
   assert.equal(pool.end.mock.callCount(), 1);
 });
 
-test('pg bigint stays exact on insert and both API leaderboard queries', async t => {
+test('pg preserves bigint scores and JSONB item history on insert and both leaderboard queries', async t => {
   const score = Number.MAX_SAFE_INTEGER - 2;
   const pool = new EventEmitter();
   const nickname = 'Забег';
+  const items = ['second_take', 'popcorn', 'popcorn'];
   let storedScore;
+  let storedItems;
   pool.end = async () => {};
   pool.query = async (sql, params) => {
     if (sql.includes('INSERT INTO')) {
-      assert.deepEqual(params.slice(3), [score, 0, 'endless', 17]);
+      assert.deepEqual(params.slice(3, 7), [score, 0, 'endless', 17]);
+      assert.match(sql, /\$8::jsonb/);
       storedScore = pgUtils.prepareValue(params[3]);
+      storedItems = pgUtils.prepareValue(params[7]);
       assert.equal(storedScore, String(score));
+      assert.equal(storedItems, JSON.stringify(items));
     }
     if (sql.includes('WITH top')) {
       assert.match(sql, /WHERE mode = \$4\s+ORDER BY/);
       assert.match(sql, /'completedRounds', completed_rounds/);
+      assert.match(sql, /'items', items/);
       assert.deepEqual(params, [100, 10, 1, 'endless']);
-      const entries = pg.types.getTypeParser(114)(JSON.stringify([{ nickname, score: storedScore, health: 0, completedRounds: 17 }]));
+      const entries = pg.types.getTypeParser(114)(JSON.stringify([{
+        nickname, score: storedScore, health: 0, completedRounds: 17, items: JSON.parse(storedItems)
+      }]));
       return { rows: [{ total: 1, entries }] };
     }
     if (sql.includes('SELECT id,')) {
       assert.match(sql, /WHERE mode = \$2\s+ORDER BY/);
+      assert.match(sql, /completed_rounds, items, created_at/);
       assert.deepEqual(params, [100, 'endless']);
       return { rows: [{
         id: 'b'.repeat(32), nickname, score: pg.types.getTypeParser(20)(storedScore), health: 0,
-        completed_rounds: pg.types.getTypeParser(20)('17'), created_at: new Date()
+        completed_rounds: pg.types.getTypeParser(20)('17'), items: pg.types.getTypeParser(3802)(storedItems), created_at: new Date()
       }] };
     }
     return { rows: [] };
@@ -85,13 +94,13 @@ test('pg bigint stays exact on insert and both API leaderboard queries', async t
   const base = 'http://127.0.0.1:' + server.address().port;
   const response = await fetch(base + '/api/results?includePlace=1', {
     method: 'POST',
-    body: JSON.stringify({ id: 'b'.repeat(32), anonymous: false, nickname, score, health: 0, mode: 'endless', completedRounds: 17 })
+    body: JSON.stringify({ id: 'b'.repeat(32), anonymous: false, nickname, score, health: 0, mode: 'endless', completedRounds: 17, items })
   });
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { saved: true, place: 1 });
   const unpaged = await (await fetch(base + '/api/leaderboard?mode=endless')).json();
   const paged = await (await fetch(base + '/api/leaderboard?mode=endless&page=1')).json();
-  assert.deepEqual(unpaged, [{ nickname, score, health: 0, completedRounds: 17 }]);
+  assert.deepEqual(unpaged, [{ nickname, score, health: 0, completedRounds: 17, items }]);
   assert.deepEqual(paged.entries, unpaged);
   assert.equal(paged.gameMode, 'endless');
 });

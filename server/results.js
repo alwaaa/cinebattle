@@ -5,7 +5,7 @@ import { isGameMode, resultMode } from '../src/game-modes.js';
 import { createRun, isRewardRound, isRunFinished, maxRunHealth, maxRunScore, resolveRound } from '../rules.js';
 import { eligibleItems } from '../src/items.js';
 import { acquireItem } from '../src/inventory.js';
-import { MAX_RECORDED_ROUNDS } from '../src/run-history.js';
+import { MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
 const maxClassicHealth = maxRunHealth(CLASSIC_MODE);
@@ -70,10 +70,17 @@ export function validateResult(input) {
   if (typeof input.id !== 'string' || input.id.length !== 32 || /[^0-9a-f]/.test(input.id)) {
     throw new Error('Некорректный идентификатор.');
   }
+  const { items } = input;
+  // Accept stable identifiers from older clients even after an item leaves the catalog.
+  if (items !== undefined && (!Array.isArray(items) || items.length > MAX_RESULT_ITEMS ||
+      !items.every(id => typeof id === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(id)))) {
+    throw new Error('Некорректная история предметов.');
+  }
   if (input.roundHistory !== undefined) validateHistory(input, mode === ENDLESS_MODE.id ? ENDLESS_MODE : CLASSIC_MODE);
   return {
     ...createPlayer(input.nickname, input.anonymous), score: input.score, health: input.health, id: input.id, mode,
-    ...(completedRounds === undefined ? {} : { completedRounds })
+    ...(completedRounds === undefined ? {} : { completedRounds }),
+    ...(items === undefined ? {} : { items })
   };
 }
 

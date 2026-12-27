@@ -3,7 +3,8 @@ import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
 import { createRun, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
 import { acquireItem, itemModifiers } from './src/inventory.js';
-import { renderInventory, renderReward } from './src/item-ui.js';
+import { ITEMS } from './src/items.js';
+import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
 import { MAX_RECORDED_ROUNDS } from './src/run-history.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
@@ -58,8 +59,8 @@ let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
 let healthAnimation;
 function screen(name) {
-  for (const id of ['start', 'game', 'finish', 'leaderboard', 'how-to-play']) $(id).hidden = id !== name;
-  $('open-rules').hidden = name !== 'start';
+  for (const id of ['start', 'game', 'finish', 'leaderboard', 'item-catalog', 'how-to-play']) $(id).hidden = id !== name;
+  $('home-nav').hidden = name !== 'start';
   $('restart').hidden = name !== 'game';
 }
 function cancel() {
@@ -84,7 +85,7 @@ function cancel() {
   setStartControls(false);
 }
 function setStartControls(disabled) {
-  for (const id of ['play', 'again', 'open-leaderboard', 'open-rules', 'finish-home']) $(id).disabled = disabled;
+  for (const id of ['play', 'again', 'open-leaderboard', 'open-items', 'open-rules', 'finish-home']) $(id).disabled = disabled;
 }
 function setAnswerEnabled(enabled) {
   for (const id of ['answer', 'submit', 'skip']) $(id).disabled = !enabled;
@@ -434,6 +435,35 @@ async function play(replayMode) {
   }
 }
 createLeaderboard({ showScreen: screen });
+const itemsPerPage = 12;
+const itemCatalogPages = $('item-catalog-pages');
+const itemPages = Array.from({ length: Math.ceil(ITEMS.length / itemsPerPage) }, (_, index) => {
+  const firstItem = index * itemsPerPage;
+  return createItemCatalogPage(ITEMS.slice(firstItem, firstItem + itemsPerPage));
+});
+itemCatalogPages.style.setProperty('--items-per-page', itemsPerPage);
+itemCatalogPages.append(...itemPages);
+$('item-catalog-pagination').hidden = itemPages.length <= 1;
+let itemPage = 1;
+function showItemPage(page) {
+  itemPage = page;
+  itemPages.forEach((list, index) => { list.inert = index !== page - 1; });
+  $('items-page').textContent = `Страница ${page} из ${itemPages.length}`;
+  $('items-previous').disabled = page <= 1;
+  $('items-next').disabled = page >= itemPages.length;
+  window.scrollTo(0, 0);
+  $('item-catalog-title').focus({ preventScroll: true });
+}
+$('open-items').addEventListener('click', () => {
+  screen('item-catalog');
+  showItemPage(1);
+});
+$('items-previous').addEventListener('click', () => showItemPage(itemPage - 1));
+$('items-next').addEventListener('click', () => showItemPage(itemPage + 1));
+$('items-home').addEventListener('click', () => {
+  screen('start');
+  $('open-items').focus();
+});
 $('open-rules').addEventListener('click', () => {
   screen('how-to-play');
   $('rules-title').focus();

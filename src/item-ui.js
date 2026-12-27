@@ -153,6 +153,25 @@ export function renderReward(container, choices, onChoose) {
   }));
 }
 
+export function createItemCatalogPage(items) {
+  const list = label('ul', '', 'item-catalog-list');
+  list.setAttribute('role', 'list');
+  list.append(...items.map(item => {
+    const card = label('li', '', 'item-catalog-card');
+    const heading = label('div', '', 'item-catalog-heading');
+    heading.append(icon(item), label('h2', item.name));
+    const details = label('div', '', 'item-catalog-details');
+    for (const [status, explanation] of itemStatuses(item)) {
+      const detail = label('p', '', 'item-catalog-detail');
+      detail.append(label('strong', status), label('span', explanation));
+      details.append(detail);
+    }
+    card.append(heading, label('p', item.description), details);
+    return card;
+  }));
+  return list;
+}
+
 export function renderInventory(section, inventory, mods) {
   const entries = inventoryEntries(inventory);
   section.hidden = entries.length === 0 && !inventory.baseScorePenaltyHundredths;

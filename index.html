@@ -31,7 +31,10 @@
                     <svg class="icon mark" aria-hidden="true"><use href="#icon-clapper"/></svg>
                     <span>Cine<b>Battle</b></span>
                 </button>
-                <button class="quiet" id="open-rules" aria-controls="how-to-play">Правила</button>
+                <nav class="top-nav" id="home-nav" aria-label="Справка">
+                    <button class="quiet" id="open-items" type="button" aria-controls="item-catalog">Предметы</button>
+                    <button class="quiet" id="open-rules" type="button" aria-controls="how-to-play">Правила</button>
+                </nav>
                 <button class="quiet" id="restart" hidden>Начать заново</button>
             </div>
         </header>
@@ -96,6 +99,18 @@
                     </p>
                 </div>
                 <p class="home-tagline">Для истинных экспертов кино</p>
+            </section>
+            <section id="item-catalog" class="item-catalog" aria-labelledby="item-catalog-title" hidden>
+                <div class="item-catalog-header">
+                    <h1 id="item-catalog-title" tabindex="-1">Предметы</h1>
+                    <button class="quiet" id="items-home" type="button">На главную</button>
+                </div>
+                <div class="item-catalog-pages" id="item-catalog-pages"></div>
+                <nav class="item-catalog-pagination" id="item-catalog-pagination" aria-label="Страницы каталога предметов" hidden>
+                    <button class="quiet" id="items-previous" type="button" aria-controls="item-catalog-pages" disabled>Назад</button>
+                    <span id="items-page" role="status"></span>
+                    <button class="quiet" id="items-next" type="button" aria-controls="item-catalog-pages" disabled>Далее</button>
+                </nav>
             </section>
             <section id="how-to-play" class="rules-screen" aria-labelledby="rules-title" hidden>
                 <h1 id="rules-title" tabindex="-1">Правила</h1>

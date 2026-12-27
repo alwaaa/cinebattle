@@ -304,25 +304,28 @@ function settle(correct, elapsed, skipped = false) {
   title.className = 'feedback-title';
   title.textContent = currentRound.title;
   const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
-  const damage = previousHealth - state.health;
+  const healthChange = state.health - previousHealth;
   const details = [];
-  if (valid) {
-    details.push('+' + fmt(earned) + ' очков');
-    if (damage < 0) details.push('+' + fmt(-damage) + ' HP');
+  if (valid) details.push('+' + fmt(earned) + ' очков');
+  if (healthChange !== 0) {
+    const health = document.createElement('strong');
+    health.className = healthChange > 0 ? 'feedback-health-gain' : 'feedback-health-loss';
+    health.textContent = (healthChange > 0 ? '+' : '−') + fmt(Math.abs(healthChange)) + ' HP';
+    details.push(health);
   }
   if (damageFeedback?.skipGuardId) {
     details.push('Монтажные ножницы сохранили HP и серии');
   } else if (damageFeedback?.shielded) {
     details.push('Второй дубль защитил от урона');
   } else {
-    if (damage > 0) details.push('−' + fmt(damage) + ' HP');
     if (damageFeedback?.reducedDamage !== undefined) {
       details.push('Низкобюджетное кино снизило урон до ' + fmt(damageFeedback.reducedDamage) + ' HP');
     }
     if (damageFeedback?.survived) details.push('Каскадёр спас от смертельного урона');
   }
   if (damageFeedback?.streakGuardId) details.push('Дублёр сохранил серии');
-  feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details.join(' · '));
+  feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ')');
+  for (const detail of details) feedback.append(' · ', detail);
 
   if (showGameOver) {
     const notice = document.createElement('span');

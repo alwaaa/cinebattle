@@ -386,8 +386,8 @@ input::placeholder { color: var(--muted); }
   background: var(--surface);
   animation: feedback-in var(--speed) ease-out;
 }
-.round-result.good { color: var(--green); }
-.round-result.bad { color: var(--red); }
+.round-result.good, .feedback-health-gain { color: var(--green); }
+.round-result.bad, .feedback-health-loss { color: var(--red); }
 .round-result.game-over:has(#feedback:not(:empty)) {
   width: min(880px, calc(100% - 24px));
   padding-block: clamp(12px, 4cqw, 44px);

@@ -511,11 +511,10 @@ input::placeholder { color: var(--muted); }
 .item-icon {
   display: inline-grid;
   place-items: center;
-  color: var(--item-color, var(--lavender));
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: 19px;
   line-height: 1;
 }
-.item-icon .icon { width: 1em; height: 1em; }
 .item-card .item-icon {
   width: clamp(66px, 8vw, 96px);
   aspect-ratio: 1;

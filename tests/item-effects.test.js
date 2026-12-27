@@ -34,8 +34,8 @@ test('inventory queries are repeatable and do not consume pending time or shield
   assert.deepEqual(itemModifiers(state.inventory, state.health, 500, context), {
     ...scoreModifiers(state.inventory, state.health, 500, context), ...roundModifiers(state.inventory, context)
   });
-  assert.equal(roundDurationMs(state.inventory, context), 17000);
-  assert.equal(roundDurationMs(state.inventory, context), 17000);
+  assert.equal(roundDurationMs(state.inventory, context), 20000);
+  assert.equal(roundDurationMs(state.inventory, context), 20000);
   assert.equal(state.inventory.counts.second_take, 1);
   const result = resolveRound(state, false, 500, undefined, context);
   assert.equal(result.health, 70);
@@ -50,7 +50,7 @@ test('mistakes reset streaks without erasing unrelated persistent inventory stat
   const next = resolveRound(stored, false, 500);
   assert.equal(next.inventory.streakBonusHundredths, 0);
   assert.equal(next.inventory.healingStreak, 0);
-  assert.equal(next.inventory.nextRoundTimeBonusMs, 1000);
+  assert.equal(next.inventory.nextRoundTimeBonusMs, 3000);
   assert.equal(next.inventory.persistentCounter, 2);
   assert.equal(next.health, 70);
   assert.equal(stored.inventory.counts.second_take, 1);
@@ -121,26 +121,26 @@ test('post-credits stacks additively every fifth round in classic and endless, i
       if (roundNumber === 4) state = skipRound(state, context);
       else {
         state = resolveRound(state, true, 500, undefined, context);
-        assert.equal(state.earned, [10, 15].includes(roundNumber) ? 17500 : 7500);
+        assert.equal(state.earned, [10, 15].includes(roundNumber) ? 21750 : 6750);
       }
       if (roundNumber === 5) state = take(state, 'post_credits', 'post_credits');
     }
     const pickedBeforeFifth = take(run(), 'post_credits');
-    assert.equal(resolveRound(pickedBeforeFifth, true, 500, undefined, { roundNumber: 5, mode }).earned, 10000);
+    assert.equal(resolveRound(pickedBeforeFifth, true, 500, undefined, { roundNumber: 5, mode }).earned, 12500);
   }
 });
 
 test('energy drink stacks, heals strictly before three seconds, and changes full house only after scoring', () => {
-  let state = take(run(90), 'energy_drink', 'energy_drink', 'full_house', 'premiere', 'directors_clapper');
+  let state = take(run(92), 'energy_drink', 'energy_drink', 'full_house', 'premiere', 'directors_clapper');
   state = resolveRound(state, true, 3000);
-  assert.equal(state.health, 90);
+  assert.equal(state.health, 92);
   assert.equal(state.earned, pointsForElapsed(3000));
   state = resolveRound(state, true, 2999);
   assert.equal(state.health, 100);
   assert.equal(state.earned, Math.round(pointsForElapsed(2999) * 1.5));
   assert.equal(resolveRound(state, true, 500).earned, 13125);
   state = resolveRound({ ...state, health: 70 }, true, 500);
-  assert.equal(state.health, 95);
+  assert.equal(state.health, 93);
 });
 
 test('sequel reads only the immediately previous result, including after a reward', () => {
@@ -176,12 +176,12 @@ test('low-budget cinema is unique and rounds final damage and score after the ot
   const extended = take(burning, 'directors_cut');
   assert.equal(resolveRound(extended, true, 15999).earned, 2);
   const combined = take(burning, 'post_credits', 'race_against_time', 'premiere');
-  assert.equal(resolveRound(combined, true, 500, undefined, { roundNumber: 5 }).earned, 28125);
+  assert.equal(resolveRound(combined, true, 500, undefined, { roundNumber: 5 }).earned, 36338);
 });
 
 test('hero return stacks with other percent bonuses after a failed round, even if acquired afterward', () => {
   const state = take(run(), 'hero_return', 'hero_return', 'post_credits', 'race_against_time');
-  assert.equal(resolveRound(state, true, 500).earned, 7500);
+  assert.equal(resolveRound(state, true, 500).earned, 6750);
   const failures = [
     state => resolveRound(state, false, 500, undefined, { roundNumber: 4 }),
     state => skipRound(state, { roundNumber: 4 }),
@@ -192,8 +192,8 @@ test('hero return stacks with other percent bonuses after a failed round, even i
     assert.equal(protectedFailure.health, 100);
     const bought = take(protectedFailure, 'hero_return', 'hero_return', 'post_credits', 'race_against_time');
     const next = resolveRound(bought, true, 500);
-    assert.equal(next.earned, 20000);
-    assert.equal(resolveRound(next, true, 500).earned, 7500);
+    assert.equal(next.earned, 24250);
+    assert.equal(resolveRound(next, true, 500).earned, 6750);
   }
-  assert.equal(resolveRound(skipRound(skipRound(state)), true, 500).earned, 15000);
+  assert.equal(resolveRound(skipRound(skipRound(state)), true, 500).earned, 16750);
 });

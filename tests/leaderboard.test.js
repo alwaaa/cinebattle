@@ -62,9 +62,9 @@ test('проверка результата и сортировка', () => {
 
 test('граница очков учитывает пять наград, стаки и сильные сочетания предметов', () => {
   const maxScore = maxRunScore();
-  assert.equal(maxScore, 595000);
+  assert.equal(maxScore, 528750);
   // The fifth-round bonus raises the bound when round five is the finale.
-  assert.equal(maxRunScore({ rounds: 5, rewardEvery: 2 }), 125000);
+  assert.equal(maxRunScore({ rounds: 5, rewardEvery: 2 }), 123750);
   assert.equal(validateResult({ ...sample, score: maxScore, health: 0 }).score, maxScore);
   assert.throws(() => validateResult({ ...sample, score: maxScore + 1 }));
 
@@ -74,7 +74,7 @@ test('граница очков учитывает пять наград, ста
     state = resolveRound(resolveRound(state, true, 0), true, 0);
   }
   assert.equal(state.health, 7);
-  assert.equal(state.score, 330000);
+  assert.equal(state.score, 285000);
   assert.equal(validateResult({ ...sample, score: state.score, health: state.health }).score, state.score);
 
   const ticket = ITEMS.find(item => item.id === 'burning_ticket');
@@ -96,8 +96,8 @@ test('классический валидатор принимает резул�
       state = acquireItem(state, ITEMS.find(item => item.id === rewards[(roundNumber - 1) / 2]));
     }
     state = resolveRound(state, roundNumber !== 4, 500, undefined, { roundNumber });
-    if (roundNumber === 5) assert.equal(state.earned, 13750);
-    if (roundNumber === 10) assert.equal(state.earned, 26250);
+    if (roundNumber === 5) assert.equal(state.earned, 17500);
+    if (roundNumber === 10) assert.equal(state.earned, 32813);
   }
   const result = { ...sample, mode: 'classic', completedRounds: 10, score: state.score, health: state.health };
   assert.equal(validateResult(result).score, state.score);

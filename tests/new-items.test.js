@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRun, isRunFinished, resolveRound, roundDurationMs, skipRound } from '../rules.js';
+import { createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs, skipRound } from '../rules.js';
 import { ITEMS, eligibleItems } from '../src/items.js';
 import { acquireItem, scoreModifiers } from '../src/inventory.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
@@ -44,7 +44,7 @@ test('scissors spend one charge per manual skip and preserve the three streaks w
     assert.equal(state.inventory.healingStreak, 2);
     assert.equal(state.inventory.progress.oscar.answers, 2);
     assert.equal(state.inventory.previousRound.outcome, 'skip');
-    assert.equal(duration(state), 16000);
+    assert.equal(duration(state), 18000);
   }
   assert.ok(eligible(state).includes('editing_scissors'));
   assert.equal(take(state, 'editing_scissors').inventory.counts.editing_scissors, 1);
@@ -81,7 +81,7 @@ test('blood contract scores from pre-answer HP and can kill on a correct answer 
   for (const mode of [CLASSIC_MODE, ENDLESS_MODE]) {
     const state = take(run(5), 'blood_contract', 'second_take', 'adrenaline', 'race_against_time', 'low_budget');
     const result = resolveRound(state, true, 500, undefined, { mode, roundNumber: 4 });
-    assert.equal(result.earned, 18750);
+    assert.equal(result.earned, 19975);
     assert.equal(result.health, 0);
     assert.equal(result.correct, 1);
     assert.equal(result.inventory.counts.second_take, 1);
@@ -94,15 +94,15 @@ test('blood contract scores from pre-answer HP and can kill on a correct answer 
 });
 
 test('same-answer healing can offset a lethal contract cost, including at the VIP health cap', () => {
-  const state = take(run(4), 'blood_contract', 'energy_drink', 'directors_clapper', 'second_take');
-  assert.equal(answer(state, 3000).health, 0);
+  const state = take(run(8), 'blood_contract', 'energy_drink', 'directors_clapper', 'second_take');
+  assert.equal(answer({ ...state, health: 4 }, 3000).health, 0);
   const first = answer(state);
-  assert.equal(first.health, 4);
+  assert.equal(first.health, 5);
   const third = answer(answer(first), 3000);
-  assert.equal(third.health, 14);
+  assert.equal(third.health, 10);
   assert.equal(third.inventory.counts.second_take, 1);
   const vip = take(run(), 'vip_ticket', 'blood_contract', 'energy_drink');
-  assert.equal(answer(vip).health, 110);
+  assert.equal(answer(vip).health, 107);
   assert.equal(answer(take(vip, 'energy_drink')).health, 110);
   assert.equal(mistake(vip).health, 90);
 });
@@ -110,10 +110,10 @@ test('same-answer healing can offset a lethal contract cost, including at the VI
 test('camera triples every fourth correct answer since acquisition across mistakes, skips and timeouts', () => {
   let state = take(answer(answer(run())), 'film_camera', 'premiere', 'race_against_time', 'low_budget');
   const regular = resolveRound(state, true, 500, undefined, { mode: CLASSIC_MODE }).earned;
-  assert.equal(regular, 8438);
+  assert.equal(regular, 8606);
   for (let i = 1; i <= 8; i++) {
     state = resolveRound(state, true, 500, undefined, { mode: ENDLESS_MODE });
-    assert.equal(state.earned, i % 4 === 0 ? 25313 : regular);
+    assert.equal(state.earned, i % 4 === 0 ? 25819 : regular);
     if (i === 1) state = mistake(state);
     if (i === 2) state = skipRound(state);
     if (i === 3) state = resolveRound(state, true, duration(state));
@@ -123,7 +123,7 @@ test('camera triples every fourth correct answer since acquisition across mistak
 
 test('Oscar counts only after pickup, applies its award on future answers, resets progress and caps at +2', () => {
   let state = take(answer(answer(run())), 'oscar');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     state = answer(state);
     assert.equal(state.earned, 5000);
   }
@@ -150,22 +150,44 @@ test('last screening checks the absolute 1–30 HP interval at round start', () 
   assert.equal(answer(healed, 15000).valid, false);
 });
 
-test('big popcorn is available at full HP, heals up to the VIP maximum and floors only the base score', () => {
+test('big popcorn is available at full HP, heals up to the VIP maximum and can be acquired twice', () => {
   let state = take(run(), 'vip_ticket', 'golden_ticket', 'race_against_time');
   assert.ok(eligible(state).includes('big_popcorn'));
   assert.ok(!eligible(state).includes('popcorn'));
   state = take(state, 'big_popcorn');
   assert.equal(state.health, 110);
-  assert.equal(answer(state).earned, 9375);
+  assert.equal(answer(state).earned, 8438);
   state = take({ ...state, health: 20 }, 'big_popcorn');
   assert.equal(state.health, 70);
-  assert.equal(answer(state).earned, 7500);
-  state = take(state, 'big_popcorn', 'big_popcorn');
-  assert.equal(state.health, 110);
+  assert.equal(answer(state).earned, 6750);
+  assert.equal(state.health, 70);
+  assert.ok(!eligible(state).includes('big_popcorn'));
+  assert.equal(take(state, 'big_popcorn'), state);
   assert.equal(state.inventory.counts.big_popcorn, undefined);
   assert.equal(state.inventory.baseScorePenaltyHundredths, 50);
-  assert.equal(answer(mistake(state)).earned, 7500);
+  assert.equal(state.inventory.acquiredCounts.big_popcorn, 2);
+  assert.equal(answer(mistake(state)).earned, 6750);
   assert.equal(answer(run()).earned, 5000);
+});
+
+test('big popcorn keeps appearing until acquired twice; unchosen offers do not count', t => {
+  const item = ITEMS.find(item => item.id === 'big_popcorn');
+  let draws = [];
+  t.mock.method(Math, 'random', () => draws.shift() ?? 0.999);
+  const offer = state => {
+    const pool = eligibleItems(state.health, state.maxHealth, { state });
+    const index = pool.indexOf(item);
+    draws = index > 0 ? [...Array(pool.length - 1 - index).fill(0.999), 0] : [];
+    return rewardChoices(state);
+  };
+  let state = run();
+  for (let i = 0; i < 5; i++) assert.ok(offer(state).includes(item));
+  state = take(state, 'big_popcorn');
+  for (let i = 0; i < 5; i++) assert.ok(offer(state).includes(item));
+  state = take(state, 'big_popcorn');
+  assert.ok(!eligible(state).includes(item.id));
+  assert.ok(!offer(state).includes(item));
+  assert.ok(offer(createRun()).includes(item));
 });
 
 test('season pass heals only on later valid picks, after their effects and up to max HP', () => {
@@ -184,34 +206,42 @@ test('season pass heals only on later valid picks, after their effects and up to
 test('word of mouth counts itself and distinct held items, including charges only until depleted', () => {
   let state = take(run(50), 'word_of_mouth');
   const multiplier = state => scoreModifiers(state.inventory, state.health).permanentScore;
-  assert.equal(multiplier(state), 1.1);
+  assert.equal(multiplier(state), 1.15);
   state = take(state, 'editing_scissors', 'editing_scissors', 'stand_in', 'second_take');
-  assert.equal(multiplier(state), 1.4);
+  assert.equal(multiplier(state), 1.6);
   state = take(state, 'popcorn');
-  assert.equal(multiplier(state), 1.4);
+  assert.equal(multiplier(state), 1.6);
   state = take(state, 'big_popcorn');
-  assert.equal(multiplier(state), 1.15);
+  assert.equal(multiplier(state), 1.35);
   state = skipRound(state);
-  assert.equal(multiplier(state), 1.15);
+  assert.equal(multiplier(state), 1.35);
   state = skipRound(state);
-  assert.equal(multiplier(state), 1.05);
+  assert.equal(multiplier(state), 1.2);
   state = mistake(state);
-  assert.equal(multiplier(state), 0.85);
+  assert.equal(multiplier(state), 0.9);
   assert.equal(multiplier(run()), 1);
+});
+
+test('word of mouth caps its own additive bonus at +1.5', () => {
+  const state = take(run(), 'word_of_mouth');
+  for (const distinctItemCount of [10, 11, 30]) {
+    assert.equal(scoreModifiers(state.inventory, state.health, 500, { distinctItemCount }).permanentScore, 2.5);
+  }
+  assert.equal(scoreModifiers(state.inventory, state.health, 500, { distinctItemCount: 9 }).permanentScore, 2.35);
 });
 
 test('perfect script stacks at full VIP health before time reductions, then cola adds time', () => {
   let state = take(run(), 'vip_ticket', 'perfect_script', 'perfect_script', 'directors_cut',
     'race_against_time', 'large_cola', 'second_take');
-  assert.equal(duration(state), 16800);
+  assert.equal(duration(state), 17500);
   state = mistake(state);
   assert.equal(state.health, 110);
-  assert.equal(duration(state), 17800);
+  assert.equal(duration(state), 20500);
   state = mistake(state);
   assert.equal(state.health, 90);
-  assert.equal(duration(state), 12200);
+  assert.equal(duration(state), 14900);
   state = take(state, 'popcorn');
-  assert.equal(duration(state), 17800);
+  assert.equal(duration(state), 20500);
   assert.equal(answer(state, 17000).valid, true);
 });
 
@@ -227,6 +257,7 @@ test('new inventory progress, penalties, charges and conditional timers never ca
   assert.deepEqual(fresh.inventory.counts, {});
   assert.equal(fresh.inventory.progress, undefined);
   assert.equal(fresh.inventory.baseScorePenaltyHundredths, undefined);
+  assert.equal(fresh.inventory.acquiredCounts, undefined);
   assert.equal(duration(fresh), 15000);
   assert.equal(answer(fresh).earned, 5000);
   assert.equal(skipRound(fresh).health, 80);

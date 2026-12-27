@@ -36,8 +36,8 @@ const classicHistory = [
 
 test('classic validation replays health-dependent duration, contract damage, popcorn, camera and the radio', () => {
   const result = play(CLASSIC_MODE, classicHistory);
-  assert.equal(result.health, 70);
-  assert.equal(result.score, 79752);
+  assert.equal(result.health, 58);
+  assert.equal(result.score, 87752);
   assert.ok(result.score <= maxRunScore());
   const stored = validateResult(result);
   assert.equal(stored.score, result.score);
@@ -63,8 +63,8 @@ test('endless validation replays protection, low-health timer and death on a cor
     ['correct', 500, 'film_camera'], ['mistake', 500],
     ['skip', 500, 'editing_scissors'], ['correct', 500],
     ['correct', 500, 'word_of_mouth'], ['correct', 500],
-    ['mistake', 500, 'last_screening'], ['mistake', 500],
-    ['timeout', 20000, 'stand_in'], ['correct', 3000],
+    ['mistake', 500, 'last_screening'], ['correct', 500],
+    ['timeout', 20000, 'stand_in'], ['correct', 500],
     ['correct', 3000, 'season_pass']
   ];
   const result = play(ENDLESS_MODE, history);
@@ -81,12 +81,21 @@ test('endless validation replays protection, low-health timer and death on a cor
   }), /история/);
 });
 
-test('classic accepts a reachable 550000-point contract and camera combination', () => {
-  const picks = ['devils_deal', 'film_camera', 'blood_contract', 'devils_deal', 'adrenaline'];
+test('classic accepts a reachable high-scoring contract and camera combination', () => {
+  const picks = ['blood_contract', 'film_camera', 'devils_deal', 'race_against_time', 'premiere'];
   const result = play(CLASSIC_MODE, picks.flatMap(id => [['correct', 0, id], ['correct', 0]]));
-  assert.equal(result.score, 550000);
+  assert.equal(result.score, 341501);
   assert.equal(result.health, 0);
-  assert.equal(validateResult(result).score, 550000);
+  assert.equal(validateResult(result).score, 341501);
+});
+
+test('classic replay rejects a third big popcorn acquisition even if it supplies no extra healing', () => {
+  const picks = ['big_popcorn', 'big_popcorn', 'golden_ticket', 'vip_ticket', 'premiere'];
+  const history = picks.flatMap(id => [['correct', 500, id], ['correct', 500]]);
+  const valid = play(CLASSIC_MODE, history);
+  assert.equal(validateResult(valid).score, valid.score);
+  const invalid = play(CLASSIC_MODE, history.with(4, ['correct', 500, 'big_popcorn']));
+  assert.throws(() => validateResult(invalid), /история/);
 });
 
 test('the replay budget keeps request size bounded while legacy result payloads are accepted', () => {

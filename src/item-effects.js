@@ -39,13 +39,17 @@ const events = {
     finish(result, { state, item }) {
       const { inventory } = state;
       if (item.effects.unique && inventory.counts[item.id]) return state;
+      const { runLimit } = item.effects;
+      const acquiredCount = inventory.acquiredCounts?.[item.id] ?? 0;
+      if (runLimit && acquiredCount >= runLimit) return state;
       const maxHealth = state.maxHealth + result.maxHealthAdd;
       const health = Math.min(maxHealth, Math.ceil(state.health * result.healthFactor) +
         result.heal + result.maxHealthAdd);
       const { baseScorePenaltyHundredths, instant } = item.effects;
       const count = (inventory.counts[item.id] ?? 0) + result.charges;
       const counts = instant ? inventory.counts : { ...inventory.counts, [item.id]: count };
-      const next = counts === inventory.counts ? inventory : { ...inventory, counts };
+      let next = counts === inventory.counts ? inventory : { ...inventory, counts };
+      if (runLimit) next = { ...next, acquiredCounts: { ...inventory.acquiredCounts, [item.id]: acquiredCount + 1 } };
       return { ...state, health, maxHealth, inventory: baseScorePenaltyHundredths ? {
         ...next, baseScorePenaltyHundredths: Math.min(50,
           (inventory.baseScorePenaltyHundredths ?? 0) + baseScorePenaltyHundredths)
@@ -85,8 +89,8 @@ const events = {
     }),
     handlers: {
       scoreAdd: add('permanentScore'),
-      distinctItemScoreHundredths(result, value, count, { entries, distinctItemCount = entries.length }) {
-        result.permanentScore += value * distinctItemCount / 100;
+      distinctItemScoreHundredths(result, value, count, { entries, distinctItemCount = entries.length }, item) {
+        result.permanentScore += Math.min(value * distinctItemCount, item.effects.distinctItemScoreLimitHundredths ?? Infinity) / 100;
       },
       streakAwardHundredths(result, value, count, { inventory }, item) {
         result.permanentScore += (inventory.progress?.[item.id]?.bonusHundredths ?? 0) / 100;
@@ -240,6 +244,9 @@ const events = {
       },
       unique(result, value, count, { state }, item) {
         if (value && state?.inventory?.counts[item.id]) result.eligible = false;
+      },
+      runLimit(result, value, count, { state }, item) {
+        if ((state?.inventory?.acquiredCounts?.[item.id] ?? 0) >= value) result.eligible = false;
       }
     },
     finish: result => result.eligible

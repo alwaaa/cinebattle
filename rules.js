@@ -1,5 +1,5 @@
 import { eligibleItems, ITEMS } from './src/items.js';
-import { acquireItem, createInventory, roundModifiers, scoreModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
+import { acquireItem, applyItemDamage, createInventory, roundModifiers, scoreModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 export { normalize, matchesMovie } from './src/answer-validation.js';
 
@@ -7,6 +7,10 @@ export const RULES = Object.freeze({
   rounds: CLASSIC_MODE.rounds, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
   rewardEvery: CLASSIC_MODE.rewardEvery, rewardChoices: 3
 });
+
+export function createRun() {
+  return { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
+}
 
 export function isRewardRound(completedRounds, totalRounds = RULES.rounds, rewardEvery = RULES.rewardEvery) {
   return completedRounds < totalRounds && completedRounds % rewardEvery === 0;
@@ -25,44 +29,68 @@ export function maxRunHealth({ rounds, rewardEvery } = CLASSIC_MODE) {
   return RULES.maxHealth + rewardCount * Math.max(...ITEMS.map(({ effects }) => effects.maxHealthAdd ?? 0));
 }
 
+let classicScoreBound;
+
 export function maxRunScore(mode = CLASSIC_MODE) {
+  if (mode === CLASSIC_MODE) return classicScoreBound ??= calculateScoreBound(mode);
+  return calculateScoreBound(mode);
+}
+
+function calculateScoreBound(mode) {
   const { rounds, rewardEvery } = mode;
   if (rounds === Infinity) return Infinity;
   const strongestAdd = Math.max(...ITEMS.map(({ effects }) => effects.scoreAdd ?? 0));
-  // With health relaxed, the strongest unconditional addition covers every
-  // weaker addition, including the full-health and previous-fast bonuses.
+  // Relax health and count every reward as distinct. The strongest unconditional
+  // addition can then stand in for weaker additions and non-scoring rewards.
   const scoringItems = ITEMS.filter(({ effects }) => effects.scoreAdd === strongestAdd ||
     effects.scorePercent || effects.fastScore || effects.lowHealthScore ||
-    effects.streakScoreHundredths || effects.periodicScore || effects.previousFailureScore);
-  const streakItem = scoringItems.find(({ effects }) => effects.streakScoreHundredths);
+    effects.streakScoreHundredths || effects.periodicScore || effects.previousFailureScore ||
+    effects.correctCycleFactor || effects.streakAwardHundredths || effects.distinctItemScoreHundredths);
   const comebackItem = scoringItems.find(({ effects }) => effects.previousFailureScore);
+  const cycleItem = scoringItems.find(({ effects }) => effects.correctCycleFactor);
+  const streakItems = scoringItems.filter(({ effects }) => effects.streakScoreHundredths || effects.streakAwardHundredths);
 
-  function bestFrom(round, state, afterCorrect, afterFailure) {
-    if (round > rounds) return Math.max(afterCorrect, afterFailure);
+  // Each phase has two best totals, ending in a correct answer or a failure.
+  // For streak-based bonuses, use all-correct progress as an upper bound.
+  function bestFrom(round, state, totals) {
+    if (round > rounds) return Math.max(...totals);
     const end = Math.min(round + rewardEvery, rounds + 1);
-    return Math.max(...scoringItems.map(item => {
+    let best = 0;
+    for (const item of scoringItems) {
+      if (item.effects.unique && state.inventory.counts[item.id]) continue;
       const next = acquireItem(state, item);
       let { inventory } = next;
-      const streakPerRound = (inventory.counts[streakItem.id] ?? 0) * streakItem.effects.streakScoreHundredths;
-      let correct = afterCorrect;
-      let failure = afterFailure;
+      const interval = inventory.counts[cycleItem.id] ? cycleItem.effects.correctInterval : 1;
+      const trackStreak = streakItems.some(({ id }) => inventory.counts[id]);
+      const distinctItemCount = Math.ceil(round / rewardEvery);
+      let scores = totals;
       for (let roundNumber = round; roundNumber < end; roundNumber++) {
-        const context = { roundNumber, mode };
+        const context = { roundNumber, mode, distinctItemCount };
         const normal = scoreModifiers(inventory, 0, 0, context);
-        const comeback = inventory.counts[comebackItem.id] && Number.isFinite(failure)
+        const comeback = inventory.counts[comebackItem.id]
           ? scoreModifiers({ ...inventory, previousRound: { roundNumber: roundNumber - 1, outcome: 'mistake' } }, 0, 0, context)
           : normal;
-        const nextCorrect = Math.max(correct + scoreFor(RULES.maxPoints, normal), failure + scoreFor(RULES.maxPoints, comeback));
-        failure = Math.max(correct, failure);
-        correct = nextCorrect;
-        // Keep the all-correct streak as an upper bound even on paths with misses.
-        if (streakPerRound) inventory = { ...inventory, streakBonusHundredths: inventory.streakBonusHundredths + streakPerRound };
+        const nextScores = Array(interval * 2).fill(-Infinity);
+        for (let phase = 0; phase < scores.length / 2; phase++) {
+          const index = phase * 2;
+          const nextPhase = (phase + 1) % interval;
+          const cycleScoreFactor = interval > 1 && nextPhase === 0 ? cycleItem.effects.correctCycleFactor : 1;
+          nextScores[nextPhase * 2] = Math.max(
+            scores[index] + scoreFor(RULES.maxPoints, normal, cycleScoreFactor),
+            scores[index + 1] + scoreFor(RULES.maxPoints, comeback, cycleScoreFactor));
+          nextScores[index + 1] = Math.max(scores[index], scores[index + 1]);
+        }
+        scores = nextScores;
+        if (trackStreak && roundNumber < rounds) {
+          inventory = recordCorrectAnswer(inventory, { ...context, elapsedMs: 0 }).inventory;
+        }
       }
-      return bestFrom(end, { ...next, inventory }, correct, failure);
-    }));
+      best = Math.max(best, bestFrom(end, { ...next, inventory }, scores));
+    }
+    return best;
   }
 
-  return bestFrom(1, { health: 0, maxHealth: RULES.maxHealth, inventory: createInventory() }, 0, -Infinity);
+  return bestFrom(1, { health: 0, maxHealth: RULES.maxHealth, inventory: createInventory() }, [0, -Infinity]);
 }
 
 export function roundDurationMs(inventory, context = {}) {
@@ -78,10 +106,10 @@ export function pointsForElapsed(elapsedMs) {
   return Math.max(1, Math.round(1 + 4999 * (14850 - elapsedMs) / 13350));
 }
 
-function scoreFor(baseScore, mods) {
+function scoreFor(baseScore, mods, cycleScoreFactor = mods.cycleScoreFactor ?? 1) {
   const additiveHundredths = Math.round((mods.permanentScore + mods.streakScore) * 100);
   return Math.round(baseScore * additiveHundredths *
-    mods.fastScore * mods.lowHealthScore * mods.otherScore * mods.scoreFactor / 100);
+    mods.fastScore * mods.lowHealthScore * mods.otherScore * mods.scoreFactor * cycleScoreFactor / 100);
 }
 
 export function resolveRound(state, correct, elapsedMs, durationMs, context = {}) {
@@ -96,26 +124,36 @@ export function resolveRound(state, correct, elapsedMs, durationMs, context = {}
   // Extra time keeps the existing minimum reward after the original time limit.
   const baseScore = elapsedMs < RULES.roundMs ? pointsForElapsed(elapsedMs) : 1;
   const { inventory } = state;
-  let earned = baseScore;
-  let next = state;
-  if (inventory) {
-    const mods = scoreModifiers(inventory, state.health, elapsedMs, eventContext);
-    earned = scoreFor(baseScore, mods);
-    const answer = recordCorrectAnswer(inventory, { ...eventContext, earned });
-    const health = answer.heal ? Math.min(state.maxHealth, state.health + answer.heal) : state.health;
-    next = { ...state, health, inventory: answer.inventory };
-  }
-  return { ...next, score: state.score + earned, correct: state.correct + 1, earned, valid };
+  const resolved = inventory ? resolveCorrect(state, baseScore, eventContext) : { ...state, earned: baseScore };
+  return { ...resolved, score: state.score + resolved.earned, correct: state.correct + 1, valid };
+}
+
+function resolveCorrect(state, baseScore, context) {
+  const { inventory, health, maxHealth } = state;
+  const earned = scoreFor(baseScore, scoreModifiers(inventory, health, context.elapsedMs, context));
+  const answer = recordCorrectAnswer(inventory, { ...context, earned });
+  // Apply healing and the cost of the same answer together, then cap at maximum HP.
+  const healed = { ...state, health: health + answer.heal };
+  const damage = answer.damage ? applyItemDamage(answer.inventory, {
+    ...context, state: healed, baseDamage: answer.damage, damageSource: 'correct'
+  }) : { inventory: answer.inventory, health: healed.health };
+  return {
+    ...state, health: Math.min(maxHealth, damage.health), inventory: damage.inventory, earned,
+    ...(damage.survived && { damageFeedback: { survived: true } })
+  };
 }
 export function skipRound(state, context = {}) {
-  return resolveMistake(state, { outcome: 'skip', ...context }).state;
+  return resolveMistake(state, { ...context, outcome: 'skip' }).state;
 }
 
 function resolveMistake(state, context) {
   if (!state.inventory) return { state: { ...state, health: Math.max(0, state.health - RULES.penalty) } };
-  const { inventory, health, protected: shielded, survived, reducedDamage } =
+  const { inventory, health, protected: shielded, survived, reducedDamage, skipGuardId, streakGuardId } =
     recordMistake(state.inventory, { ...context, state, baseDamage: RULES.penalty });
-  return { state: { ...state, health, inventory }, damageFeedback: { shielded, survived, reducedDamage } };
+  return {
+    state: { ...state, health, inventory },
+    damageFeedback: { shielded, survived, reducedDamage, skipGuardId, streakGuardId }
+  };
 }
 export function shuffled(list) {
   const copy = [...list];

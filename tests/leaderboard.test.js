@@ -62,7 +62,7 @@ test('проверка результата и сортировка', () => {
 
 test('граница очков учитывает пять наград, стаки и сильные сочетания предметов', () => {
   const maxScore = maxRunScore();
-  assert.equal(maxScore, 455000);
+  assert.equal(maxScore, 595000);
   // The fifth-round bonus raises the bound when round five is the finale.
   assert.equal(maxRunScore({ rounds: 5, rewardEvery: 2 }), 125000);
   assert.equal(validateResult({ ...sample, score: maxScore, health: 0 }).score, maxScore);

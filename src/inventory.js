@@ -6,7 +6,11 @@ export function createInventory() {
 }
 
 export function acquireItem(state, item, context = {}) {
-  return processItemEvent(ITEM_EVENTS.ACQUIRE, { ...context, state, item, entries: [{ item, count: 1 }] });
+  const acquired = processItemEvent(ITEM_EVENTS.ACQUIRE, { ...context, state, item, entries: [{ item, count: 1 }] });
+  if (acquired === state) return state;
+  return processItemEvent(ITEM_EVENTS.REWARD_CHOSEN, {
+    ...context, state: acquired, entries: inventoryEntries(state.inventory)
+  });
 }
 
 export function inventoryEntries(inventory) {
@@ -43,6 +47,7 @@ export function applyItemDamage(inventory, context = {}) {
 }
 
 export function recordMistake(inventory, context = {}) {
-  const next = dispatch(ITEM_EVENTS.MISTAKE, inventory, context);
-  return applyItemDamage(next, { ...context, damageSource: 'mistake' });
+  const { inventory: next, skipGuardId, streakGuardId } = dispatch(ITEM_EVENTS.MISTAKE, inventory, context);
+  if (skipGuardId) return { inventory: next, health: context.state?.health, skipGuardId };
+  return { ...applyItemDamage(next, { ...context, damageSource: 'mistake' }), streakGuardId };
 }

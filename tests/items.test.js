@@ -19,7 +19,7 @@ test('starter and every other completed round yield a reward before the final ro
 });
 
 test('offers draw three unique eligible items and allow duplicates across offers', () => {
-  assert.equal(ITEMS.length, 20);
+  assert.equal(ITEMS.length, 30);
   assert.equal(new Set(ITEMS.map(item => item.id)).size, ITEMS.length);
   const state = take(run(), 'vip_ticket');
   for (let i = 0; i < 50; i++) {

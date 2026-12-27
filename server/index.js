@@ -14,6 +14,7 @@ import { createRateLimiter } from './rate-limit.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode } from '../src/game-modes.js';
+import { RESULT_BODY_LIMIT } from '../src/run-history.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -34,10 +35,12 @@ async function readJson(req) {
   let length = 0;
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > 4096) throw new Error('Слишком большой запрос.');
+    if (length > RESULT_BODY_LIMIT) throw new Error('Слишком большой запрос.');
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (length > 4096 && input?.roundHistory === undefined) throw new Error('Слишком большой запрос.');
+  return input;
 }
 
 export function createAppServer({

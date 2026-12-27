@@ -8,7 +8,7 @@ export const ITEMS = Object.freeze([
   item('golden_ticket', '🎟️', 'Золотой билет', '+0,5 к множителю очков',
     { scoreAdd: 0.5 }),
   item('popcorn', '🍿', 'Попкорн', 'Восстанавливает 20 HP',
-    { heal: 20 }),
+    { heal: 20, instant: true }),
   item('directors_cut', '🎬', 'Режиссёрская версия', '+1 секунда к таймеру каждого раунда',
     { timeAddMs: 1000 }),
   item('vip_ticket', '🎫', 'VIP-билет', '+10 к максимальному и текущему здоровью',
@@ -45,7 +45,27 @@ export const ITEMS = Object.freeze([
   item('low_budget', '💸', 'Низкобюджетное кино', 'Снижает урон за ошибки на 25% и уменьшает получаемые очки на 25%. Можно взять один раз.',
     { mistakeDamageFactor: 0.75, scoreFactor: 0.75, unique: true }),
   item('hero_return', '🦸', 'Возвращение героя', '+75% очков после неудачного раунда',
-    { previousFailureScore: 0.75 })
+    { previousFailureScore: 0.75 }),
+  item('editing_scissors', '🎬', 'Монтажные ножницы', 'Ручной пропуск сохраняет HP и серии. Расходует один заряд.',
+    { skipGuard: 1 }),
+  item('blood_contract', '🩸', 'Кровавый контракт', '+100% очков. Верный ответ стоит 5 HP и может стать смертельным. Уникальный.',
+    { scorePercent: 1, correctDamage: 5, unique: true }),
+  item('film_camera', '🎞️', 'Плёночная камера', 'Каждый 4-й верный ответ после получения приносит тройные очки. Ошибки не сбрасывают счётчик. Уникальная.',
+    { correctCycleFactor: 3, correctInterval: 4, unique: true }),
+  item('oscar', '🏆', 'Оскар', 'За каждые 5 верных ответов подряд даёт +0,5 к множителю до конца забега, максимум +2. Уникальный.',
+    { streakAwardHundredths: 50, streakInterval: 5, streakLimitHundredths: 200, unique: true }),
+  item('last_screening', '💔', 'Последний сеанс', '+5 секунд, если в начале раунда от 1 до 30 HP. Уникальный.',
+    { lowHealthTimeAddMs: 5000, thresholdHealth: 30, unique: true }),
+  item('big_popcorn', '🍿', 'Большой попкорн', 'Восстанавливает 50 HP. Базовый множитель теряет 0,25 до конца забега, минимум ×0,5.',
+    { heal: 50, baseScorePenaltyHundredths: 25, instant: true, allowAtFullHealth: true }),
+  item('stand_in', '🎭', 'Дублёр', 'Сохраняет серии при следующей ошибке, включая тайм-аут и пропуск. Расходует один заряд.',
+    { streakGuard: 1 }),
+  item('season_pass', '🎟️', 'Абонемент', 'Восстанавливает 5 HP при каждом следующем выборе предмета. Уникальный.',
+    { rewardHeal: 5, unique: true }),
+  item('word_of_mouth', '📢', 'Сарафанное радио', '+0,1 к множителю за каждый вид предмета в инвентаре, включая само радио. Уникальное.',
+    { distinctItemScoreHundredths: 10, unique: true }),
+  item('perfect_script', '🎬', 'Идеальный сценарий', '+4 секунды за каждый экземпляр, если в начале раунда здоровье полное.',
+    { fullHealthTimeAddMs: 4000 })
 ]);
 
 export function eligibleItems(health, maxHealth, context = {}) {

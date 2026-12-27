@@ -168,7 +168,7 @@ test('a static preview still saves results to its local leaderboard', async t =>
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
   const { createResultQueue, getLeaderboard } = await import('../src/results-api.js?static-preview');
   const pending = createPendingResults();
-  pending.add(result('a'));
+  pending.add({ ...result('a'), roundHistory: [['correct', 500, 'film_camera']] });
   const endless = { ...result('b'), mode: 'endless', completedRounds: 20, score: Number.MAX_SAFE_INTEGER - 2, health: 0 };
   pending.add(endless);
   await createResultQueue({ pending }).resume();
@@ -176,6 +176,7 @@ test('a static preview still saves results to its local leaderboard', async t =>
   assert.equal(leaderboard.mode, 'local');
   assert.equal(leaderboard.entries.length, 1);
   assert.equal(leaderboard.entries[0].id, result('a').id);
+  assert.equal(Object.hasOwn(leaderboard.entries[0], 'roundHistory'), false);
   const endlessBoard = await getLeaderboard(1, 'endless');
   assert.equal(endlessBoard.entries.length, 1);
   assert.equal(endlessBoard.entries[0].score, endless.score);

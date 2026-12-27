@@ -2,6 +2,7 @@
 // Only the event's local accumulator is mutated.
 export const ITEM_EVENTS = Object.freeze({
   ACQUIRE: 'acquire',
+  REWARD_CHOSEN: 'rewardChosen',
   ROUND_START: 'roundStart',
   SCORE: 'score',
   CORRECT: 'correct',
@@ -11,6 +12,7 @@ export const ITEM_EVENTS = Object.freeze({
 });
 
 const add = field => (result, value, count) => { result[field] += value * count; };
+const setCharges = (result, value) => { result.charges = value; };
 
 function previousRound({ inventory, roundNumber }) {
   const previous = inventory.previousRound;
@@ -29,8 +31,10 @@ const events = {
       maxHealthAdd: add('maxHealthAdd'),
       heal: add('heal'),
       healthFactor: (result, value) => { result.healthFactor = value; },
-      shield: (result, value) => { result.charges = value; },
-      lethalGuard: (result, value) => { result.charges = value; }
+      shield: setCharges,
+      lethalGuard: setCharges,
+      skipGuard: setCharges,
+      streakGuard: setCharges
     },
     finish(result, { state, item }) {
       const { inventory } = state;
@@ -38,24 +42,41 @@ const events = {
       const maxHealth = state.maxHealth + result.maxHealthAdd;
       const health = Math.min(maxHealth, Math.ceil(state.health * result.healthFactor) +
         result.heal + result.maxHealthAdd);
-      if (result.heal) return { ...state, health };
+      const { baseScorePenaltyHundredths, instant } = item.effects;
       const count = (inventory.counts[item.id] ?? 0) + result.charges;
-      return {
-        ...state, health, maxHealth,
-        inventory: { ...inventory, counts: { ...inventory.counts, [item.id]: count } }
-      };
+      const counts = instant ? inventory.counts : { ...inventory.counts, [item.id]: count };
+      const next = counts === inventory.counts ? inventory : { ...inventory, counts };
+      return { ...state, health, maxHealth, inventory: baseScorePenaltyHundredths ? {
+        ...next, baseScorePenaltyHundredths: Math.min(50,
+          (inventory.baseScorePenaltyHundredths ?? 0) + baseScorePenaltyHundredths)
+      } : next };
+    }
+  },
+  [ITEM_EVENTS.REWARD_CHOSEN]: {
+    begin: () => ({ heal: 0 }),
+    handlers: { rewardHeal: add('heal') },
+    finish({ heal }, { state }) {
+      return heal ? { ...state, health: Math.min(state.maxHealth, state.health + heal) } : state;
     }
   },
   [ITEM_EVENTS.ROUND_START]: {
     begin: () => ({ timeAddMs: 0, timeFactor: 1 }),
     handlers: {
       timeAddMs: add('timeAddMs'),
+      lowHealthTimeAddMs(result, value, count, { state }, item) {
+        if (state && state.health > 0 && state.health <= item.effects.thresholdHealth) {
+          result.timeAddMs += value * count;
+        }
+      },
+      fullHealthTimeAddMs(result, value, count, { state }) {
+        if (state && state.health === state.maxHealth) result.timeAddMs += value * count;
+      },
       timeFactor: (result, value, count) => { result.timeFactor *= value ** count; }
     }
   },
   [ITEM_EVENTS.SCORE]: {
     begin: ({ inventory }) => ({
-      permanentScore: 1,
+      permanentScore: 1 - (inventory.baseScorePenaltyHundredths ?? 0) / 100,
       streakScore: inventory.streakBonusHundredths / 100,
       fastScore: 1,
       lowHealthScore: 1,
@@ -64,6 +85,18 @@ const events = {
     }),
     handlers: {
       scoreAdd: add('permanentScore'),
+      distinctItemScoreHundredths(result, value, count, { entries, distinctItemCount = entries.length }) {
+        result.permanentScore += value * distinctItemCount / 100;
+      },
+      streakAwardHundredths(result, value, count, { inventory }, item) {
+        result.permanentScore += (inventory.progress?.[item.id]?.bonusHundredths ?? 0) / 100;
+      },
+      correctCycleFactor(result, value, count, { inventory }, item) {
+        const answers = inventory.progress?.[item.id]?.answers ?? 0;
+        if (answers + 1 === item.effects.correctInterval) {
+          result.cycleScoreFactor = (result.cycleScoreFactor ?? 1) * value;
+        }
+      },
       scorePercent: add('otherScore'),
       scoreFactor: (result, value) => { result.scoreFactor *= value; },
       fullHealthScoreAdd(result, value, count, { health, state }) {
@@ -91,34 +124,73 @@ const events = {
     }
   },
   [ITEM_EVENTS.CORRECT]: {
-    begin: ({ inventory }) => ({ streakBonusHundredths: inventory.streakBonusHundredths, streakHeal: 0, fastHeal: 0 }),
+    begin: ({ inventory }) => ({
+      streakBonusHundredths: inventory.streakBonusHundredths, streakHeal: 0, fastHeal: 0,
+      damage: 0, progress: { ...inventory.progress }
+    }),
     handlers: {
       streakScoreHundredths: add('streakBonusHundredths'),
       streakHeal: add('streakHeal'),
+      correctDamage: add('damage'),
+      correctCycleFactor({ progress }, value, count, context, item) {
+        const answers = (progress[item.id]?.answers ?? 0) + 1;
+        progress[item.id] = { answers: answers % item.effects.correctInterval };
+      },
+      streakAwardHundredths({ progress }, value, count, context, item) {
+        const { streakInterval, streakLimitHundredths } = item.effects;
+        const { answers = 0, bonusHundredths = 0 } = progress[item.id] ?? {};
+        if (bonusHundredths >= streakLimitHundredths) return;
+        progress[item.id] = answers + 1 === streakInterval
+          ? { answers: 0, bonusHundredths: Math.min(streakLimitHundredths, bonusHundredths + value) }
+          : { answers: answers + 1, bonusHundredths };
+      },
       fastHeal(result, value, count, { elapsedMs }, item) {
         if (elapsedMs < item.effects.thresholdMs) result.fastHeal += value * count;
       }
     },
-    finish({ streakBonusHundredths, streakHeal, fastHeal }, { inventory, roundNumber, elapsedMs }) {
+    finish({ streakBonusHundredths, streakHeal, fastHeal, damage, progress }, { inventory, roundNumber, elapsedMs }) {
       const healingStreak = streakHeal ? (inventory.healingStreak + 1) % 3 : 0;
       return {
         inventory: {
           ...inventory, streakBonusHundredths, healingStreak, nextRoundTimeBonusMs: 0,
+          ...(Object.keys(progress).length && { progress }),
           previousRound: { roundNumber, elapsedMs, outcome: 'correct' }
         },
-        heal: fastHeal + (healingStreak === 0 ? streakHeal : 0)
+        heal: fastHeal + (healingStreak === 0 ? streakHeal : 0),
+        damage
       };
     }
   },
   [ITEM_EVENTS.MISTAKE]: {
-    begin: () => ({ nextRoundTimeBonusMs: 0 }),
-    handlers: { mistakeTimeAddMs: add('nextRoundTimeBonusMs') },
-    finish({ nextRoundTimeBonusMs }, { inventory, roundNumber, elapsedMs, outcome }) {
-      // Reset streaks, not every piece of per-item state.
-      return {
-        ...inventory, streakBonusHundredths: 0, healingStreak: 0, nextRoundTimeBonusMs,
-        previousRound: { roundNumber, elapsedMs, outcome }
-      };
+    begin: () => ({ nextRoundTimeBonusMs: 0, streakItems: [] }),
+    handlers: {
+      mistakeTimeAddMs: add('nextRoundTimeBonusMs'),
+      skipGuard(result, value, count, { outcome }, item) {
+        if (outcome === 'skip') result.skipGuardId ??= item.id;
+      },
+      streakGuard(result, value, count, context, item) {
+        result.streakGuardId ??= item.id;
+      },
+      streakAwardHundredths({ streakItems }, value, count, context, item) {
+        streakItems.push(item.id);
+      }
+    },
+    finish({ nextRoundTimeBonusMs, skipGuardId, streakGuardId, streakItems },
+      { inventory, roundNumber, elapsedMs, outcome }) {
+      const next = { ...inventory, nextRoundTimeBonusMs, previousRound: { roundNumber, elapsedMs, outcome } };
+      const guardId = skipGuardId ?? streakGuardId;
+      if (guardId) {
+        next.counts = { ...inventory.counts };
+        consumeCharge(next.counts, guardId);
+      } else {
+        next.streakBonusHundredths = 0;
+        next.healingStreak = 0;
+        for (const id of streakItems) {
+          const progress = inventory.progress?.[id];
+          if (progress?.answers) next.progress = { ...next.progress, [id]: { ...progress, answers: 0 } };
+        }
+      }
+      return { inventory: next, skipGuardId, streakGuardId: skipGuardId ? undefined : streakGuardId };
     }
   },
   [ITEM_EVENTS.DAMAGE]: {
@@ -163,8 +235,8 @@ const events = {
   [ITEM_EVENTS.REWARD]: {
     begin: () => ({ eligible: true }),
     handlers: {
-      heal(result, value, count, { health, maxHealth }) {
-        if (value && !(health < maxHealth)) result.eligible = false;
+      heal(result, value, count, { health, maxHealth }, item) {
+        if (value && !(health < maxHealth) && !item.effects.allowAtFullHealth) result.eligible = false;
       },
       unique(result, value, count, { state }, item) {
         if (value && state?.inventory?.counts[item.id]) result.eligible = false;

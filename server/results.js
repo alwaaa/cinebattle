@@ -2,7 +2,10 @@ import { createPlayer } from '../src/player.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode, resultMode } from '../src/game-modes.js';
-import { isRunFinished, maxRunHealth, maxRunScore } from '../rules.js';
+import { createRun, isRewardRound, isRunFinished, maxRunHealth, maxRunScore, resolveRound } from '../rules.js';
+import { eligibleItems } from '../src/items.js';
+import { acquireItem } from '../src/inventory.js';
+import { MAX_RECORDED_ROUNDS } from '../src/run-history.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
 const maxClassicHealth = maxRunHealth(CLASSIC_MODE);
@@ -11,6 +14,33 @@ function validateClassicValues({ score, health }) {
   if (score > maxClassicScore || health > maxClassicHealth) {
     throw new Error('Некорректные очки или здоровье.');
   }
+}
+
+function validateHistory(input, mode) {
+  const { roundHistory, completedRounds } = input;
+  const invalid = () => { throw new Error('Некорректная история раундов.'); };
+  if (!Array.isArray(roundHistory) || roundHistory.length !== completedRounds ||
+      roundHistory.length > MAX_RECORDED_ROUNDS) invalid();
+
+  let state = createRun();
+  for (const [index, round] of roundHistory.entries()) {
+    if (isRunFinished(state.health, index, mode) || !Array.isArray(round)) invalid();
+    const [outcome, elapsedMs, itemId] = round;
+    const context = { roundNumber: index + 1, mode };
+    const hasReward = isRewardRound(index, mode.rounds, mode.rewardEvery);
+    if (round.length !== (hasReward ? 3 : 2) ||
+        !['correct', 'mistake', 'skip', 'timeout'].includes(outcome) ||
+        !Number.isFinite(elapsedMs) || elapsedMs < 0) invalid();
+    if (hasReward) {
+      const item = eligibleItems(state.health, state.maxHealth, { ...context, state }).find(item => item.id === itemId);
+      if (!item) invalid();
+      state = acquireItem(state, item, context);
+    }
+    state = resolveRound(state, outcome === 'correct', elapsedMs, undefined, { ...context, outcome });
+    if (state.inventory.previousRound.outcome !== outcome) invalid();
+  }
+  if (!isRunFinished(state.health, completedRounds, mode) ||
+      state.score !== input.score || state.health !== input.health) invalid();
 }
 
 export function validateResult(input) {
@@ -40,6 +70,7 @@ export function validateResult(input) {
   if (typeof input.id !== 'string' || input.id.length !== 32 || /[^0-9a-f]/.test(input.id)) {
     throw new Error('Некорректный идентификатор.');
   }
+  if (input.roundHistory !== undefined) validateHistory(input, mode === ENDLESS_MODE.id ? ENDLESS_MODE : CLASSIC_MODE);
   return {
     ...createPlayer(input.nickname, input.anonymous), score: input.score, health: input.health, id: input.id, mode,
     ...(completedRounds === undefined ? {} : { completedRounds })

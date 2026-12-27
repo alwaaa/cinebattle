@@ -1,9 +1,10 @@
 import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
-import { RULES, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
-import { acquireItem, createInventory, itemModifiers } from './src/inventory.js';
+import { createRun, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
+import { acquireItem, itemModifiers } from './src/inventory.js';
 import { renderInventory, renderReward } from './src/item-ui.js';
+import { MAX_RECORDED_ROUNDS } from './src/run-history.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { createResultQueue } from './src/results-api.js';
@@ -51,6 +52,7 @@ const timeTrack = $('time-track');
 const answerHint = 'Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.';
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
+let roundHistory, selectedItemId;
 let startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
@@ -160,8 +162,10 @@ async function start(selectedMode, createRoundSource) {
     if (token !== session) return;
     mode = selectedMode;
     roundSource = source;
-    state = { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
+    state = createRun();
     completedRounds = 0;
+    roundHistory = [];
+    selectedItemId = undefined;
     results = mode === CLASSIC_MODE ? [] : null;
     $('round-total').textContent = results ? ' / ' + mode.rounds : '';
     $('dots').hidden = !results;
@@ -198,6 +202,7 @@ function openReward() {
     for (const card of choices.children) card.disabled = true;
     const previousHealth = state.health;
     state = acquireItem(state, item, context);
+    selectedItemId = item.id;
     $('reward').hidden = true;
     choices.replaceChildren();
     nextRound();
@@ -272,19 +277,28 @@ function settle(correct, elapsed, skipped = false) {
   });
   const { valid, earned, damageFeedback, ...nextState } = result;
   state = nextState;
+  if (roundHistory && completedRounds < MAX_RECORDED_ROUNDS) {
+    const recorded = [state.inventory.previousRound.outcome, elapsed];
+    if (selectedItemId !== undefined) recorded.push(selectedItemId);
+    roundHistory.push(recorded);
+  } else {
+    roundHistory = null;
+  }
+  selectedItemId = undefined;
   const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
   if (results) results[completedRounds] = outcome;
   completedRounds++;
   const finished = isRunFinished(state.health, completedRounds, mode);
-  const showGameOver = finished && !valid;
+  const showGameOver = state.health === 0 || (finished && !valid);
   if (finished) queueFinishedResult();
   if (!skipped) playFeedback(valid);
   hud();
   paintDots();
-  if (!valid) showHealthLoss(previousHealth, state.health);
+  if (!valid || previousHealth > state.health) showHealthLoss(previousHealth, state.health);
   paintTime(Math.max(0, durationMs - elapsed));
   const feedback = $('feedback');
-  $('round-result').className = 'round-result ' + (showGameOver ? 'bad game-over' : outcome);
+  const tone = showGameOver && !valid ? 'bad' : outcome;
+  $('round-result').className = 'round-result ' + tone + (showGameOver ? ' game-over' : '');
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = currentRound.title;
@@ -294,6 +308,9 @@ function settle(correct, elapsed, skipped = false) {
   if (valid) {
     details.push('+' + fmt(earned) + ' очков');
     if (damage < 0) details.push('+' + fmt(-damage) + ' HP');
+  }
+  if (damageFeedback?.skipGuardId) {
+    details.push('Монтажные ножницы сохранили HP и серии');
   } else if (damageFeedback?.shielded) {
     details.push('Второй дубль защитил от урона');
   } else {
@@ -303,6 +320,7 @@ function settle(correct, elapsed, skipped = false) {
     }
     if (damageFeedback?.survived) details.push('Каскадёр спас от смертельного урона');
   }
+  if (damageFeedback?.streakGuardId) details.push('Дублёр сохранил серии');
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ') · ' + details.join(' · '));
 
   if (showGameOver) {
@@ -354,7 +372,10 @@ function queueFinishedResult() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   finishedResultId = id;
-  resultQueue.add({ ...player, score: state.score, health: state.health, id, mode: mode.id, completedRounds });
+  resultQueue.add({
+    ...player, score: state.score, health: state.health, id, mode: mode.id, completedRounds,
+    ...(roundHistory && { roundHistory })
+  });
 }
 function end() {
   cancel();

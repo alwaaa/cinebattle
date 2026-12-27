@@ -67,6 +67,8 @@ const rewardEffects = {
   sequel: ['+0,75 к множителю очков', 'Если прошлый фильм угадан быстрее 3 секунд'],
   low_budget: ['−25% урона за ошибки, −25% к получаемым очкам', 'Можно взять один раз'],
   hero_return: ['+75% очков', 'После неудачного раунда'],
+  blood_contract: ['+100% очков', '−5 HP за каждый верный ответ. Уникальный'],
+  big_popcorn: ['+50 HP', '−0,25 к базовому множителю до конца забега, минимум ×0,5'],
 };
 
 function effectLine(text, className) {
@@ -87,7 +89,8 @@ export function renderReward(container, choices, onChoose) {
     const [effect, detail] = rewardEffects[item.id] ?? [item.description];
     description.append(effectLine(effect));
     if (detail) {
-      const tone = item.id === 'devils_deal' ? 'item-cost' : 'item-condition';
+      const { healthFactor, correctDamage, baseScorePenaltyHundredths } = item.effects;
+      const tone = healthFactor || correctDamage || baseScorePenaltyHundredths ? 'item-cost' : 'item-condition';
       description.append(effectLine(detail, tone));
     }
     card.append(icon(item), label('strong', item.name), description);
@@ -98,7 +101,7 @@ export function renderReward(container, choices, onChoose) {
 
 export function renderInventory(section, inventory, mods) {
   const entries = inventoryEntries(inventory);
-  section.hidden = entries.length === 0;
+  section.hidden = entries.length === 0 && !inventory.baseScorePenaltyHundredths;
   const items = section.querySelector('.inventory-items');
   const contents = entries.map(({ item, count }) => `${item.id}:${count}`).join(',');
   if (items.dataset.contents !== contents) {
@@ -106,7 +109,8 @@ export function renderInventory(section, inventory, mods) {
     items.replaceChildren(...entries.map(({ item, count }) => {
       const slot = label('div', '', 'inventory-slot');
       const button = label('button', '', 'inventory-button');
-      const hasCharges = item.effects.shield || item.effects.lethalGuard;
+      const { shield, lethalGuard, skipGuard, streakGuard } = item.effects;
+      const hasCharges = shield || lethalGuard || skipGuard || streakGuard;
       const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
       const effect = label('span', item.description);
       effect.id = `inventory-effect-${item.id}`;
@@ -143,5 +147,19 @@ export function renderInventory(section, inventory, mods) {
   if (mods.lowHealthScore > 1) bonuses.push('Адреналин ×' + number.format(mods.lowHealthScore));
   if (mods.otherScore > 1) bonuses.push('Бонус к очкам ×' + number.format(mods.otherScore));
   if (mods.scoreFactor < 1) bonuses.push('Штраф к очкам ×' + number.format(mods.scoreFactor));
+  if (inventory.baseScorePenaltyHundredths) {
+    bonuses.push('Базовый множитель ×' + number.format(1 - inventory.baseScorePenaltyHundredths / 100));
+  }
+  for (const { item } of entries) {
+    const { answers = 0, bonusHundredths = 0 } = inventory.progress?.[item.id] ?? {};
+    const { correctInterval, streakInterval, streakLimitHundredths } = item.effects;
+    if (correctInterval) bonuses.push(`${item.name} ${answers}/${correctInterval}`);
+    if (streakInterval) {
+      const bonus = '+' + number.format(bonusHundredths / 100);
+      bonuses.push(bonusHundredths >= streakLimitHundredths
+        ? `${item.name} ${bonus} (макс.)`
+        : `${item.name} ${bonus} · ${answers}/${streakInterval}`);
+    }
+  }
   section.querySelector('.inventory-bonuses').textContent = bonuses.join(' · ');
 }

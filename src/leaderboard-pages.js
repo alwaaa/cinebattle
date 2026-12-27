@@ -1,5 +1,5 @@
 export const LEADERBOARD_LIMIT = 100;
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 10;
 
 const byNickname = new Intl.Collator('ru', { sensitivity: 'base', numeric: true });
 

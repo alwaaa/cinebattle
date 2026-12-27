@@ -116,7 +116,16 @@
 .leaderboard th[aria-sort="descending"] button::after { content: "↓" / ""; }
 .leaderboard td:first-child { color: var(--lavender); }
 .leaderboard td:nth-child(3) { color: var(--amber); font-variant-numeric: tabular-nums; }
+.shell:has(> .leaderboard:not([hidden])) {
+  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
 .leaderboard-pagination {
+  position: fixed;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(736px, 100% - 32px);
+  margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -142,6 +151,9 @@
   .leaderboard th, .leaderboard td { padding-inline: 4px; font-size: 13px; }
 }
 @media (max-width: 400px) {
+  .shell:has(> .leaderboard:not([hidden])) {
+    padding-bottom: calc(126px + env(safe-area-inset-bottom));
+  }
   .leaderboard-pagination { grid-template-columns: 1fr 1fr; }
   #page-number { grid-column: 1 / -1; grid-row: 1; }
 }

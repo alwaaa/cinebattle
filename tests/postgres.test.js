@@ -64,7 +64,7 @@ test('pg bigint stays exact on insert and both API leaderboard queries', async t
     if (sql.includes('WITH top')) {
       assert.match(sql, /WHERE mode = \$4\s+ORDER BY/);
       assert.match(sql, /'completedRounds', completed_rounds/);
-      assert.deepEqual(params, [100, 20, 1, 'endless']);
+      assert.deepEqual(params, [100, 10, 1, 'endless']);
       const entries = pg.types.getTypeParser(114)(JSON.stringify([{ nickname, score: storedScore, health: 0, completedRounds: 17 }]));
       return { rows: [{ total: 1, entries }] };
     }

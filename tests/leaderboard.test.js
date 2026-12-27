@@ -14,10 +14,15 @@ import { acquireItem, createInventory } from '../src/inventory.js';
 
 const sample = { nickname: 'Киноман', anonymous: false, score: 12000, health: 80, id: 'a'.repeat(32) };
 
-test('пагинация ограничивает выдачу топом 100', () => {
+test('пагинация показывает топ-100 на 10 страницах', () => {
   const entries = Array.from({ length: 125 }, (_, index) => index);
-  assert.deepEqual(paginateResults(entries, 5), { entries: entries.slice(80, 100), page: 5, pages: 5 });
-  assert.deepEqual(paginateResults(entries, 9), paginateResults(entries, 5));
+  for (let page = 1; page <= 10; page++) {
+    assert.deepEqual(paginateResults(entries, page), {
+      entries: entries.slice((page - 1) * 10, page * 10), page, pages: 10
+    });
+  }
+  assert.deepEqual(paginateResults(entries, 11), paginateResults(entries, 10));
+  assert.deepEqual(paginateResults(entries.slice(0, 11), 2), { entries: [10], page: 2, pages: 2 });
   assert.deepEqual(paginateResults([], 1), { entries: [], page: 1, pages: 1 });
 });
 
@@ -158,12 +163,14 @@ test('JSON-рейтинг разделяет режимы до топ-100 и с�
   assert.deepEqual(classic, { entries: [{ nickname: sample.nickname, score: sample.score, health: 80 }], page: 1, pages: 1, gameMode: 'classic' });
   const endless = await (await board('?mode=endless&page=1')).json();
   assert.equal(endless.gameMode, 'endless');
-  assert.equal(endless.pages, 5);
+  assert.equal(endless.pages, 10);
   assert.deepEqual(endless.entries[0], { nickname: sample.nickname, score, health: 0, completedRounds: 17 });
   assert.equal(endless.entries[1].completedRounds, 20);
   const unpaged = await (await board('?mode=endless')).json();
   assert.equal(unpaged.length, 100);
-  assert.deepEqual(unpaged.slice(0, 20), endless.entries);
+  assert.deepEqual(unpaged.slice(0, 10), endless.entries);
+  const last = await (await board('?mode=endless&page=10')).json();
+  assert.deepEqual(last, { entries: unpaged.slice(90), gameMode: 'endless', page: 10, pages: 10 });
   const full = await (await board('?mode=endless&page=1&all=1')).json();
   assert.deepEqual(full, { entries: unpaged, gameMode: 'endless', page: 1, pages: 1 });
   assert.equal((await board('?mode=unknown')).status, 400);

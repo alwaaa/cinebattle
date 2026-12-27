@@ -64,7 +64,7 @@ export const ITEMS = Object.freeze([
     { rewardHeal: 5, unique: true }),
   item('word_of_mouth', '📢', 'Сарафанное радио', '+0,15 к множителю за каждый вид предмета в инвентаре, включая само радио, максимум +1,5. Уникальное.',
     { distinctItemScoreHundredths: 15, distinctItemScoreLimitHundredths: 150, unique: true }),
-  item('perfect_script', '🎬', 'Идеальный сценарий', '+4 секунды за каждый экземпляр, если в начале раунда здоровье полное.',
+  item('perfect_script', '📜', 'Идеальный сценарий', '+4 секунды за каждый экземпляр, если в начале раунда здоровье полное.',
     { fullHealthTimeAddMs: 4000 })
 ]);
 

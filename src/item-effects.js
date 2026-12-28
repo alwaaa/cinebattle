@@ -14,9 +14,11 @@ export const ITEM_EVENTS = Object.freeze({
 const add = field => (result, value, count) => { result[field] += value * count; };
 const setCharges = (result, value) => { result.charges = value; };
 
-function previousRound({ inventory, roundNumber }) {
+function previousRound({ inventory, roundNumber, state }) {
   const previous = inventory.previousRound;
-  if (roundNumber > 1 && previous?.roundNumber === roundNumber - 1) return previous;
+  // Boss rounds pause effects that refer to the previous ordinary answer.
+  if (roundNumber > 1 && (previous?.roundNumber === roundNumber - 1 ||
+      state?.lastBossRound === roundNumber - 1)) return previous;
 }
 
 function consumeCharge(counts, id) {

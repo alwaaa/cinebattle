@@ -13,8 +13,9 @@ export function acquireItem(state, item, context = {}) {
   });
 }
 
-export function inventoryEntries(inventory) {
+export function inventoryEntries(inventory, scope = 'normal') {
   return ITEMS.flatMap(item => {
+    if (item.scope !== scope && item.scope !== 'both') return [];
     const count = inventory.counts[item.id];
     return count ? [{ item, count }] : [];
   });

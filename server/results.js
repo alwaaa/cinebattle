@@ -2,10 +2,12 @@ import { createPlayer } from '../src/player.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode, resultMode } from '../src/game-modes.js';
-import { createRun, isRewardRound, isRunFinished, maxRunHealth, maxRunScore, resolveRound } from '../rules.js';
+import { createRun, isRunFinished, maxRunHealth, maxRunScore, resolveRound } from '../rules.js';
+import { planRound } from '../src/boss-config.js';
+import { createBossBattle } from '../src/boss-battle.js';
 import { eligibleItems } from '../src/items.js';
 import { acquireItem } from '../src/inventory.js';
-import { MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
+import { BOSS_HISTORY_VERSION, collectedItems, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
 const maxClassicHealth = maxRunHealth(CLASSIC_MODE);
@@ -23,11 +25,29 @@ function validateHistory(input, mode) {
       roundHistory.length > MAX_RECORDED_ROUNDS) invalid();
 
   let state = createRun();
+  // Pending results from older clients used ordinary rounds throughout.
+  const schedule = input.historyVersion === undefined ? { enabled: false } : undefined;
   for (const [index, round] of roundHistory.entries()) {
     if (isRunFinished(state.health, index, mode) || !Array.isArray(round)) invalid();
     const [outcome, elapsedMs, itemId] = round;
     const context = { roundNumber: index + 1, mode };
-    const hasReward = isRewardRound(index, mode.rounds, mode.rewardEvery);
+    const { boss, reward: hasReward } = planRound(state, mode, context.roundNumber, schedule);
+    if (boss) {
+      const [kind, id, questions] = round;
+      if (round.length !== 3 || kind !== 'boss' || id !== boss.id || !Array.isArray(questions)) invalid();
+      const fight = createBossBattle(boss, context.roundNumber, state);
+      for (const question of questions) {
+        if (!Array.isArray(question) || question.length !== 2 ||
+            !fight.beginQuestion() || !fight.answer(...question)) invalid();
+      }
+      if (fight.battle.status === 'lost') {
+        if (index + 1 !== completedRounds || input.health !== 0 || state.score !== input.score) invalid();
+        return;
+      }
+      if (!fight.reward) invalid();
+      state = fight.reward.state;
+      continue;
+    }
     if (round.length !== (hasReward ? 3 : 2) ||
         !['correct', 'mistake', 'skip', 'timeout'].includes(outcome) ||
         !Number.isFinite(elapsedMs) || elapsedMs < 0) invalid();
@@ -52,6 +72,10 @@ export function validateResult(input) {
   }
   const mode = resultMode(input);
   const { completedRounds } = input;
+  if (input.historyVersion !== undefined && (input.historyVersion !== BOSS_HISTORY_VERSION ||
+      mode !== ENDLESS_MODE.id || input.roundHistory === undefined)) {
+    throw new Error('Некорректная история раундов.');
+  }
   if (!isGameMode(mode)) throw new Error('Некорректный режим.');
   if (mode === ENDLESS_MODE.id) {
     if (input.health !== 0 || !Number.isSafeInteger(completedRounds) || completedRounds < 1) {
@@ -70,13 +94,20 @@ export function validateResult(input) {
   if (typeof input.id !== 'string' || input.id.length !== 32 || /[^0-9a-f]/.test(input.id)) {
     throw new Error('Некорректный идентификатор.');
   }
-  const { items } = input;
+  let { items } = input;
   // Accept stable identifiers from older clients even after an item leaves the catalog.
   if (items !== undefined && (!Array.isArray(items) || items.length > MAX_RESULT_ITEMS ||
       !items.every(id => typeof id === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(id)))) {
     throw new Error('Некорректная история предметов.');
   }
   if (input.roundHistory !== undefined) validateHistory(input, mode === ENDLESS_MODE.id ? ENDLESS_MODE : CLASSIC_MODE);
+  if (input.historyVersion === BOSS_HISTORY_VERSION) {
+    const recorded = collectedItems(input.roundHistory);
+    if (items && (items.length !== recorded.length || items.some((id, i) => id !== recorded[i]))) {
+      throw new Error('Некорректная история предметов.');
+    }
+    items = recorded;
+  }
   return {
     ...createPlayer(input.nickname, input.anonymous), score: input.score, health: input.health, id: input.id, mode,
     ...(completedRounds === undefined ? {} : { completedRounds }),

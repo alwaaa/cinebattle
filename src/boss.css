@@ -1,0 +1,90 @@
+.boss-card, #boss-hud {
+  border: 1px solid #aa497c;
+  border-radius: var(--radius);
+  background: radial-gradient(ellipse at 50% 0, #9d214636, transparent 62%), var(--surface);
+  box-shadow: var(--depth), var(--glow);
+}
+.boss-card {
+  max-width: 760px;
+  margin: auto;
+  padding: clamp(20px, 4vw, 42px);
+  text-align: center;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.boss-card p { margin: 0; }
+.boss-kicker {
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  font-size: clamp(11px, 2vw, 14px);
+  color: var(--pink);
+}
+#boss-title {
+  margin: 12px 0;
+  font-size: clamp(32px, 5.2vw, 56px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 0 0 24px #ff3d9166;
+  outline: none;
+}
+.boss-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 22px 0;
+  padding-block: 14px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 650;
+}
+.boss-stats div { display: grid; align-content: space-between; gap: 5px; padding-inline: 5px; }
+.boss-stats div + div { border-left: 1px solid var(--line); }
+.boss-stats strong { color: var(--text); font-size: clamp(17px, 3vw, 26px); line-height: 1.15; }
+#boss-start-hp, #boss-hit { color: var(--green); }
+#boss-max-hp, #player-hit { color: var(--pink); }
+.boss-rules { display: grid; gap: 7px; color: var(--text); }
+.boss-rules p:last-child strong:first-child { text-decoration: underline var(--pink); text-underline-offset: 3px; }
+.boss-rules p:last-child strong:last-child { color: #ff8296; }
+.boss-prize { margin-block: 22px; }
+#boss-points, .victory-points { display: block; color: var(--amber); font-size: clamp(23px, 4vw, 32px); font-weight: 850; }
+.boss-prize b { color: var(--green); }
+#boss-start { min-width: min(270px, 100%); }
+#boss-hud { padding: 12px clamp(12px, 2vw, 20px) 16px; }
+.boss-info, .fighter {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.boss-info { color: var(--muted); font-size: 13px; font-weight: 650; margin-bottom: 10px; }
+#battle-progress { color: var(--lavender); }
+#battle-score { color: var(--amber); font-size: 16px; }
+.duel { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 4vw, 46px); }
+.fighter { --bar: var(--green); --dim: #177d79; font-size: 15px; }
+.rival { --bar: var(--pink); --dim: #c82b55; }
+.fighter span { color: var(--bar); font-weight: 750; white-space: nowrap; }
+.fighter .track { width: 100%; margin-top: 3px; height: 10px; }
+.fighter .fill { transition: width 350ms ease-out; background: linear-gradient(90deg, var(--dim), var(--bar)); }
+.rival .track { transform: scaleX(-1); }
+#boss-hud:not([hidden]) ~ #round-view .frame {
+  min-height: min(56.25cqw, 54svh, max(128px, calc(100svh - 365px)));
+}
+@media (max-width: 640px) {
+  .boss-card { font-size: 14px; padding: 20px 12px; }
+  .boss-stats { font-size: 11px; margin-block: 16px; }
+  .boss-prize { margin-block: 16px; }
+  .boss-info { font-size: 11px; }
+  .boss-info span:nth-child(2) { order: 1; width: 100%; }
+  #battle-score { font-size: 13px; }
+  .fighter { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr auto auto; font-size: 13px; }
+  .fighter strong { align-self: end; }
+  .rival { text-align: right; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fighter .fill { transition: none; }
+}

@@ -1,7 +1,7 @@
 import { ITEM_EVENTS, processItemEvent } from './item-effects.js';
 
-function item(id, icon, name, description, effects) {
-  return Object.freeze({ id, icon, name, description, effects: Object.freeze(effects) });
+function item(id, icon, name, description, effects, { scope = 'normal', bossEffects } = {}) {
+  return Object.freeze({ id, icon, name, description, effects: Object.freeze(effects), scope, bossEffects });
 }
 
 export const ITEMS = Object.freeze([
@@ -69,7 +69,7 @@ export const ITEMS = Object.freeze([
 ]);
 
 export function eligibleItems(health, maxHealth, context = {}) {
-  return ITEMS.filter(item => processItemEvent(ITEM_EVENTS.REWARD, {
+  return ITEMS.filter(item => item.scope !== 'boss' && processItemEvent(ITEM_EVENTS.REWARD, {
     ...context, health, maxHealth, entries: [{ item, count: 1 }]
   }));
 }

@@ -1,11 +1,14 @@
 import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
-import { createRun, isRewardRound, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
+import { createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
+import { planRound } from './src/boss-config.js';
+import { createBossBattle } from './src/boss-battle.js';
+import { showBossIntro, renderBossHud, showVictory, closeBossScreen } from './src/boss-screen.js';
 import { acquireItem, itemModifiers } from './src/inventory.js';
 import { ITEMS } from './src/items.js';
 import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
-import { createRunHistory } from './src/run-history.js';
+import { BOSS_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { createResultQueue } from './src/results-api.js';
@@ -54,6 +57,7 @@ const answerHint = 'Угадывай фильмы по кадрам, собир�
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
 let runHistory, selectedItemId;
+let pendingBoss, fight;
 let startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
@@ -72,6 +76,8 @@ function cancel() {
   healthAnimation?.cancel();
   healthAnimation = null;
   reward = null;
+  pendingBoss = fight = null;
+  closeBossScreen();
   lastRewardRound = undefined;
   roundSource = null;
   currentRound = null;
@@ -107,6 +113,7 @@ function showHealthLoss(previous, current) {
   ], { duration: 1200, easing: 'ease-in-out' });
 }
 function hud() {
+  if (fight) return renderBossHud(fight, state.score, phase !== 'feedback');
   $('health-value').textContent = healthLabel();
   $('health-fill').style.width = state.health / state.maxHealth * 100 + '%';
   $('health-track').setAttribute('aria-valuemax', state.maxHealth);
@@ -165,7 +172,7 @@ async function start(selectedMode, createRoundSource) {
     roundSource = source;
     state = createRun();
     completedRounds = 0;
-    runHistory = createRunHistory();
+    runHistory = createRunHistory(mode === ENDLESS_MODE ? BOSS_HISTORY_VERSION : undefined);
     selectedItemId = undefined;
     results = mode === CLASSIC_MODE ? [] : null;
     $('round-total').textContent = results ? ' / ' + mode.rounds : '';
@@ -174,7 +181,7 @@ async function start(selectedMode, createRoundSource) {
     screen('game');
     delete $('load-status').dataset.state;
     $('load-status').textContent = answerHint;
-    openReward();
+    advanceRound();
   } catch (error) {
     if (token !== session) return;
     cancel();
@@ -185,6 +192,25 @@ async function start(selectedMode, createRoundSource) {
     if (token === session) setStartControls(false);
   }
 }
+function advanceRound() {
+  const roundNumber = completedRounds + 1;
+  const plan = planRound(state, mode, roundNumber);
+  if (plan.boss) {
+    phase = 'boss-intro';
+    pendingBoss = plan.boss;
+    showBossIntro(pendingBoss, roundNumber);
+  } else if (plan.reward) openReward();
+  else nextQuestion();
+}
+$('boss-start').addEventListener('click', () => {
+  if (phase !== 'boss-intro') return;
+  fight = createBossBattle(pendingBoss, completedRounds + 1, state);
+  pendingBoss = null;
+  currentRound = null;
+  window.scrollTo(0, 0);
+  if (fight.battle.status !== 'ready') finishBattle();
+  else nextQuestion();
+});
 function openReward() {
   if (lastRewardRound === completedRounds) return;
   lastRewardRound = completedRounds;
@@ -207,12 +233,12 @@ function openReward() {
     state = updated;
     $('reward').hidden = true;
     choices.replaceChildren();
-    nextRound();
+    nextQuestion();
     showHealthLoss(previousHealth, state.health);
   });
   $('reward-title').focus();
 }
-async function nextRound() {
+async function nextQuestion() {
   const token = session;
   phase = 'waiting-frame';
   let round;
@@ -238,7 +264,7 @@ async function nextRound() {
   currentRound = round;
   $('frame-wait').hidden = true;
   phase = 'presenting';
-  durationMs = roundDurationMs(state.inventory, { state, roundNumber: completedRounds + 1, mode });
+  durationMs = fight?.config.questionMs ?? roundDurationMs(state.inventory, { state, roundNumber: completedRounds + 1, mode });
   hud();
   paintDots();
   $('round-view').hidden = false;
@@ -257,14 +283,51 @@ async function nextRound() {
   stage.style.setProperty('--frame-light', `url(${JSON.stringify(currentRound.image.src)})`);
   const marks = stage.querySelector('.focus-marks');
   marks.replaceWith(marks.cloneNode(false));
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (token !== session || phase !== 'presenting') return;
-    setAnswerEnabled(true);
-    $('answer').focus({preventScroll:true});
-    startedAt = performance.now();
-    phase = 'active';
-    raf = requestAnimationFrame(tick);
-  }));
+  raf = requestAnimationFrame(() => {
+    raf = requestAnimationFrame(() => {
+      if (token !== session || phase !== 'presenting') return;
+      if (fight && !fight.beginQuestion()) return;
+      setAnswerEnabled(true);
+      $('answer').focus({preventScroll:true});
+      startedAt = performance.now();
+      phase = 'active';
+      raf = requestAnimationFrame(tick);
+    });
+  });
+}
+function afterFeedback(callback, delay = 1250) {
+  const token = session;
+  transition = setTimeout(() => {
+    if (token === session && phase === 'feedback') callback();
+  }, delay);
+}
+function finishBattle() {
+  phase = 'feedback';
+  runHistory.recordBoss(fight);
+  completedRounds++;
+  if (fight.battle.status === 'lost') {
+    // The leaderboard uses zero terminal HP for all endless defeats.
+    queueFinishedResult(0);
+    end(fight.config.name);
+    return;
+  }
+  state = fight.reward.state;
+  hud();
+  showVictory(fight.reward, currentRound);
+  fight = null;
+  afterFeedback(() => {
+    closeBossScreen();
+    advanceRound();
+  }, 2500);
+}
+function settleBoss(outcome, elapsed) {
+  const { correct, loss } = fight.answer(outcome, elapsed);
+  if (outcome !== 'skip') playFeedback(correct);
+  if (fight.battle.status !== 'ready') return finishBattle();
+  hud();
+  const detail = (correct ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
+  showFeedback(correct ? 'good' : 'bad', outcome, [detail]);
+  afterFeedback(nextQuestion);
 }
 function settle(correct, elapsed, skipped = false) {
   if (phase !== 'active') return;
@@ -273,9 +336,12 @@ function settle(correct, elapsed, skipped = false) {
   setAnswerEnabled(false);
   const timeout = elapsed >= durationMs;
   skipped &&= !timeout;
+  const answer = timeout ? 'timeout' : skipped ? 'skip' : correct ? 'correct' : 'mistake';
+  paintTime(Math.max(0, durationMs - elapsed));
+  if (fight) return settleBoss(answer, elapsed);
   const previousHealth = state.health;
   const result = resolveRound(state, !skipped && correct, elapsed, durationMs, {
-    roundNumber: completedRounds + 1, mode, outcome: skipped ? 'skip' : timeout ? 'timeout' : correct ? 'correct' : 'mistake'
+    roundNumber: completedRounds + 1, mode, outcome: answer
   });
   const { valid, earned, damageFeedback, ...nextState } = result;
   state = nextState;
@@ -291,14 +357,7 @@ function settle(correct, elapsed, skipped = false) {
   hud();
   paintDots();
   if (!valid || previousHealth > state.health) showHealthLoss(previousHealth, state.health);
-  paintTime(Math.max(0, durationMs - elapsed));
-  const feedback = $('feedback');
   const tone = showGameOver && !valid ? 'bad' : outcome;
-  $('round-result').className = 'round-result ' + tone;
-  const title = document.createElement('strong');
-  title.className = 'feedback-title';
-  title.textContent = currentRound.title;
-  const status = valid ? 'Верно!' : skipped ? 'Раунд пропущен.' : timeout ? 'Время вышло!' : 'Неверно!';
   const healthChange = state.health - previousHealth;
   const details = [];
   if (valid) details.push('+' + fmt(earned) + ' очков');
@@ -319,6 +378,19 @@ function settle(correct, elapsed, skipped = false) {
     if (damageFeedback?.survived) details.push('Каскадёр спас от смертельного урона');
   }
   if (damageFeedback?.streakGuardId) details.push('Дублёр сохранил серии');
+  showFeedback(tone, answer, details, showGameOver);
+  if (!showGameOver) afterFeedback(finished ? end : advanceRound);
+}
+function showFeedback(tone, answer, details, showGameOver = false) {
+  const feedback = $('feedback');
+  $('round-result').className = 'round-result ' + tone;
+  const title = document.createElement('strong');
+  title.className = 'feedback-title';
+  title.textContent = currentRound.title;
+  const status = {
+    correct: 'Верно!', mistake: 'Неверно!', timeout: 'Время вышло!',
+    skip: fight ? 'Вопрос пропущен.' : 'Раунд пропущен.'
+  }[answer];
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ')');
   for (const detail of details) feedback.append(' · ', detail);
 
@@ -334,16 +406,6 @@ function settle(correct, elapsed, skipped = false) {
   }
 
   feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const token = session;
-  transition = setTimeout(() => {
-    if (token !== session || phase !== 'feedback') return;
-    if (finished) {
-      end();
-    } else {
-      if (isRewardRound(completedRounds, mode.rounds, mode.rewardEvery)) openReward();
-      else nextRound();
-    }
-  }, 1250);
 }
 const resultQueue = createResultQueue({
   onStatus({ id, status, durable, place }) {
@@ -367,20 +429,21 @@ const resultQueue = createResultQueue({
     rank.hidden = !inTopTen;
   }
 });
-function queueFinishedResult() {
+function queueFinishedResult(health = state.health) {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
   finishedResultId = id;
   resultQueue.add({
-    ...player, score: state.score, health: state.health, id, mode: mode.id, completedRounds,
+    ...player, score: state.score, health, id, mode: mode.id, completedRounds,
     ...runHistory.result()
   });
 }
-function end() {
+function end(defeatedBy) {
   cancel();
   screen('finish');
-  $('end-title').textContent = state.health === 0 ? 'Игра окончена' : state.correct === mode.rounds ? 'Идеальное прохождение!' : 'Все раунды пройдены';
-  $('end-description').textContent = state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
+  $('end-title').textContent = defeatedBy || state.health === 0 ? 'Игра окончена' : state.correct === mode.rounds ? 'Идеальное прохождение!' : 'Все раунды пройдены';
+  $('end-description').textContent = defeatedBy ? 'Поражение в битве с боссом «' + defeatedBy + '».'
+    : state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
   $('end-score').textContent = fmt(state.score);
   $('end-health').textContent = healthLabel();
   $('end-health-stat').hidden = mode === ENDLESS_MODE;
@@ -476,7 +539,7 @@ $('show-results').addEventListener('click', () => {
   if (phase === 'feedback' && !$('show-results').hidden) end();
 });
 $('retry-frame').addEventListener('click', () => {
-  if (phase === 'frame-error') void nextRound();
+  if (phase === 'frame-error') void nextQuestion();
 });
 $('retry-save').addEventListener('click', () => { void resultQueue.resume(); });
 window.addEventListener('online', () => { void resultQueue.resume(); });

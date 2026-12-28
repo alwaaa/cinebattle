@@ -10,6 +10,7 @@
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400..900;1,900&amp;display=swap" />
         <link rel="stylesheet" href="styles.css" />
+        <link rel="stylesheet" href="src/boss.css" />
         <link rel="stylesheet" href="src/leaderboard.css" />
         <link rel="stylesheet" href="src/spotlights.css" />
         <script type="module" src="game.js"></script>
@@ -118,7 +119,7 @@
                 <div class="rules-sections">
                     <section class="rules-panel">
                         <h2>Раунды и ответы</h2>
-                        <p>В классике до 10 раундов. Бесконечный забег длится, пока есть здоровье. На каждый кадр даётся 15 секунд базового времени. Вводи название фильма на русском или английском. Год выпуска можно добавить, чтобы уточнить ответ, например «Дюна 2021».</p>
+                        <p>В классике до 10 раундов. В бесконечном забеге игра заканчивается при 0 HP или поражении от босса. В обычном раунде на кадр даётся 15 секунд базового времени. Вводи название фильма на русском или английском. Год выпуска можно добавить, чтобы уточнить ответ, например «Дюна 2021».</p>
                     </section>
                     <section class="rules-panel">
                         <h2>Очки и здоровье</h2>
@@ -126,14 +127,53 @@
                     </section>
                     <section class="rules-panel rules-panel-items">
                         <h2>Предметы</h2>
-                        <p>Первый предмет выбираешь перед первым кадром. Следующие выборы открываются каждые два сыгранных раунда, пока партия продолжается. Каждый раз игра предлагает три случайных предмета, из которых можно взять один.</p>
+                        <p>Первый предмет выбираешь перед первым кадром. Дальше каждые два раунда выбираешь один из трёх случайных предметов. В бою с боссом предметы не действуют. За победу вместо предмета получишь очки и восстановишь часть недостающего здоровья.</p>
                         <p>Предметы могут усилить множитель очков, добавить время, восстановить здоровье или защитить от ошибки. Некоторые дают бонус ценой времени или здоровья.</p>
                     </section>
                 </div>
                 <button class="primary" id="rules-home">На главную</button>
             </section>
             <section id="game" hidden>
-                <div class="hud">
+                <section id="boss-intro" class="boss-card" aria-labelledby="boss-title" hidden>
+                    <p class="boss-kicker">Раунд <span id="boss-round"></span> · Битва с боссом</p>
+                    <h1 id="boss-title" tabindex="-1"></h1>
+                    <p>Угадывай фильмы, пока у босса не закончатся HP.</p>
+                    <div class="boss-stats">
+                        <div>Твоё здоровье<strong id="boss-start-hp"></strong></div>
+                        <div>На ответ<strong id="boss-seconds"></strong></div>
+                        <div>Здоровье босса<strong id="boss-max-hp"></strong></div>
+                    </div>
+                    <div class="boss-rules">
+                        <p>Верный ответ отнимает у босса <strong id="boss-hit"></strong>.</p>
+                        <p>Ошибка, пропуск или тайм-аут отнимают у тебя <strong id="player-hit"></strong>.</p>
+                        <p>Обычные предметы <strong>не действуют</strong>. <strong>Поражение завершает забег.</strong></p>
+                    </div>
+                    <div class="boss-prize">
+                        <strong id="boss-points"></strong>
+                        <span>За победу также вернёшь <b id="boss-heal"></b> недостающего здоровья в забеге.</span>
+                    </div>
+                    <button class="primary" type="button" id="boss-start">
+                        <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Начать битву
+                    </button>
+                </section>
+                <section id="boss-hud" aria-label="Битва с боссом" hidden>
+                    <div class="boss-info">
+                        <span id="battle-progress"></span>
+                        <span>Предметы отключены</span>
+                        <strong id="battle-score"></strong>
+                    </div>
+                    <div class="duel">
+                        <div class="fighter">
+                            <strong>Ты</strong><span id="fighter-hp"></span>
+                            <div class="track" role="progressbar" aria-label="Твоё здоровье в бою" id="fighter-track"><div class="fill"></div></div>
+                        </div>
+                        <div class="fighter rival">
+                            <strong id="rival-name"></strong><span id="rival-hp"></span>
+                            <div class="track" role="progressbar" aria-label="Здоровье босса" id="rival-track"><div class="fill"></div></div>
+                        </div>
+                    </div>
+                </section>
+                <div class="hud" id="run-hud">
                     <div class="metric health">
                         <div class="metric-label">
                             <div><svg class="icon" aria-hidden="true"><use href="#icon-heart"/></svg> Здоровье</div>
@@ -330,7 +370,7 @@
                 <h2 id="mode-title">Выбери режим</h2>
                 <div class="mode-options">
                     <button class="mode-option mode-option-endless" value="endless" autofocus>
-                        <span>Бесконечный забег <small>До 0 HP</small></span>
+                        <span>Бесконечный забег <small>С битвами против боссов</small></span>
                         <span class="mode-option-symbol" aria-hidden="true">∞</span>
                     </button>
                     <button class="mode-option mode-option-classic" value="classic">

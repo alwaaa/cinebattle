@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createPlayer, ANONYMOUS_NAME } from '../src/player.js';
 import { validateResult } from '../server/results.js';
 import { rankResults } from '../src/rank-results.js';
-import { paginateResults, sortLeaderboard } from '../src/leaderboard-pages.js';
+import { leaderboardPage, paginateResults, sortLeaderboard } from '../src/leaderboard-pages.js';
 import { createAppServer } from '../server/index.js';
 import { maxRunScore, resolveRound } from '../rules.js';
 import { ITEMS } from '../src/items.js';
@@ -43,6 +43,37 @@ test('сортировка по столбцам действует до паг�
   assert.equal(firstPlace('health', 'descending'), 100);
   assert.equal(firstPlace('completedRounds', 'descending'), 100);
   assert.equal(sortLeaderboard(entries, 'completedRounds', 'ascending').at(-1).place, 23);
+});
+
+test('пьедестал занимает три места только на первой странице в порядке рейтинга', () => {
+  const entries = Array.from({ length: 22 }, (_, i) => ({
+    nickname: `Игрок ${i}`, score: 100 - i, health: i, completedRounds: 50 - i
+  }));
+  const places = rows => rows.map(row => row.place);
+  const first = leaderboardPage(entries, 'place', 'ascending', 1);
+  assert.deepEqual(places(first.leaders), [2, 1, 3]);
+  assert.deepEqual(places(first.rows), [4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(first.pages, 3);
+  const second = leaderboardPage(entries, 'place', 'ascending', 2);
+  assert.deepEqual(second.leaders, []);
+  assert.deepEqual(places(second.rows), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  for (const column of ['place', 'nickname', 'score', 'health', 'completedRounds']) {
+    for (const direction of ['ascending', 'descending']) {
+      if (column === 'place' && direction === 'ascending') continue;
+      const sorted = leaderboardPage(entries, column, direction, 1);
+      assert.deepEqual(sorted.leaders, []);
+      assert.deepEqual(sorted.rows, sortLeaderboard(entries, column, direction).slice(0, 10));
+    }
+  }
+});
+
+test('пустой и неполный пьедестал показывают только занятые места', () => {
+  for (const expected of [[], [1], [2, 1], [2, 1, 3]]) {
+    const entries = expected.map(() => ({ nickname: 'Киноман', score: 2000 }));
+    const { leaders, rows } = leaderboardPage(entries, 'place', 'ascending', 1);
+    assert.deepEqual(leaders.map(entry => entry.place), expected);
+    assert.deepEqual(rows, []);
+  }
 });
 
 test('ник и анонимность', () => {

@@ -26,3 +26,13 @@ export function paginateResults(entries, page) {
   const offset = (currentPage - 1) * PAGE_SIZE;
   return { entries: top.slice(offset, offset + PAGE_SIZE), page: currentPage, pages };
 }
+
+export function leaderboardPage(results, column, direction, requestedPage) {
+  const ordered = sortLeaderboard(results, column, direction);
+  const { entries, page, pages } = paginateResults(ordered, requestedPage);
+  if (page !== 1 || column !== 'place' || direction !== 'ascending') {
+    return { page, pages, leaders: [], rows: entries };
+  }
+  const leaders = [2, 1, 3].map(place => entries.find(entry => entry.place === place)).filter(Boolean);
+  return { page, pages, leaders, rows: entries.filter(entry => entry.place > 3) };
+}

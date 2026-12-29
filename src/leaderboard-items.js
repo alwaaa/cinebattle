@@ -25,8 +25,8 @@ export function createLeaderboardItems(dialog) {
   const tooltip = createItemTooltip('leaderboard-item-tooltip');
   const list = dialog.querySelector('ul');
 
-  function render(items) {
-    const cell = document.createElement('td');
+  function render(items, tag = 'td') {
+    const cell = document.createElement(tag);
     cell.className = 'leaderboard-items-cell';
     if (!Array.isArray(items) || items.length === 0) {
       cell.textContent = Array.isArray(items) ? 'Нет предметов' : '—';

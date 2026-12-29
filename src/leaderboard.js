@@ -1,5 +1,5 @@
 import { getFullLeaderboard, LeaderboardModeUnavailableError } from './results-api.js';
-import { paginateResults, sortLeaderboard } from './leaderboard-pages.js';
+import { leaderboardPage } from './leaderboard-pages.js';
 import { CLASSIC_MODE } from './classic-mode.js';
 import { ENDLESS_MODE } from './endless-mode.js';
 import { createLeaderboardItems } from './leaderboard-items.js';
@@ -8,6 +8,10 @@ export function createLeaderboard({ showScreen }) {
   const section = document.getElementById('leaderboard');
   const status = section.querySelector('[role="status"]');
   const body = section.querySelector('tbody');
+  const content = section.querySelector('.leaderboard-results');
+  const podium = section.querySelector('.podium');
+  const podiumPlayer = section.querySelector('#podium-player').content;
+  const refresh = section.querySelector('#refresh-leaderboard');
   const runStat = section.querySelector('#leaderboard-run-stat');
   const scope = section.querySelector('#leaderboard-scope');
   const previous = section.querySelector('#previous-page');
@@ -21,62 +25,88 @@ export function createLeaderboard({ showScreen }) {
   let results = [];
   let sortColumn = 'place';
   let direction = 'ascending';
-  let sortSelected = false;
   let page = 1;
   let version = 0;
 
   function updateSortHeaders() {
     for (const button of sortButtons) {
       const heading = button.closest('th');
-      if (sortSelected && button.dataset.sort === sortColumn) heading.setAttribute('aria-sort', direction);
+      if (button.dataset.sort === sortColumn) heading.setAttribute('aria-sort', direction);
       else heading.removeAttribute('aria-sort');
     }
+  }
+
+  function runValue({ completedRounds, health }, endless) {
+    if (!endless) return health + ' HP';
+    return Number.isSafeInteger(completedRounds) && completedRounds > 0 ? formatNumber(completedRounds) : '—';
+  }
+
+  function formatNumber(value) {
+    // Allow very large numbers to wrap between groups of digits.
+    return format.format(value).replaceAll('\u00a0', ' ');
+  }
+
+  function renderLeader(entry, endless) {
+    const player = podiumPlayer.firstElementChild.cloneNode(true);
+    player.dataset.place = entry.place;
+    player.setAttribute('aria-label', `Место ${entry.place}`);
+    player.querySelector('.podium-place').textContent = entry.place;
+    player.querySelector('.podium-name').textContent = entry.nickname;
+    player.querySelector('.podium-score').textContent = formatNumber(entry.score);
+    player.querySelector('.podium-stat').textContent = (endless ? 'Раунд ' : '') + runValue(entry, endless);
+    player.append(itemHistory.render(entry.items, 'div'));
+    return player;
   }
 
   function render(requestedPage) {
     const endless = gameMode === ENDLESS_MODE.id;
     const column = sortColumn === 'runStat' ? (endless ? 'completedRounds' : 'health') : sortColumn;
-    const ordered = sortLeaderboard(results, column, direction);
-    const { entries, page: currentPage, pages } = paginateResults(ordered, requestedPage);
+    const { leaders, rows, page: currentPage, pages } = leaderboardPage(results, column, direction, requestedPage);
     page = currentPage;
     previous.disabled = page <= 1;
     next.disabled = page >= pages;
     pageNumber.textContent = `Страница ${page} из ${pages}`;
     itemHistory.hideTooltip();
-    body.replaceChildren();
-    for (const { place, completedRounds, nickname, score, health, items } of entries) {
+    content.hidden = results.length === 0;
+    content.classList.toggle('classic-stats', !endless);
+    content.classList.toggle('podium-only', !rows.length);
+    podium.hidden = !leaders.length;
+    podium.replaceChildren(...leaders.map(entry => renderLeader(entry, endless)));
+    body.replaceChildren(...rows.map(entry => {
       const row = document.createElement('tr');
-      const round = Number.isSafeInteger(completedRounds) && completedRounds > 0
-        ? format.format(completedRounds)
-        : '—';
-      for (const value of [place, nickname, format.format(score), endless ? round : health + ' HP']) {
+      for (const value of [entry.place, entry.nickname, formatNumber(entry.score), runValue(entry, endless)]) {
         const cell = document.createElement('td');
         cell.textContent = value;
         row.append(cell);
       }
-      row.append(itemHistory.render(items));
-      body.append(row);
-    }
+      row.append(itemHistory.render(entry.items));
+      return row;
+    }));
   }
 
   async function open(requestedPage = 1) {
-    showScreen('leaderboard');
+    if (section.hidden) {
+      content.hidden = true;
+      pageNumber.textContent = '';
+      showScreen('leaderboard');
+    }
     const current = ++version;
     itemHistory.hideTooltip();
-    body.replaceChildren();
-    runStat.textContent = gameMode === ENDLESS_MODE.id ? 'Раунд' : 'Здоровье';
-    updateSortHeaders();
+    refresh.disabled = true;
+    content.setAttribute('aria-busy', 'true');
+    content.inert = true;
     for (const button of sortButtons) button.disabled = true;
     scope.textContent = '';
     previous.disabled = true;
     next.disabled = true;
-    pageNumber.textContent = '';
     status.classList.add('leaderboard-loading');
     status.textContent = 'Результаты загружаются';
     try {
       const { entries, mode } = await getFullLeaderboard(gameMode);
       if (current !== version || section.hidden) return;
       results = entries;
+      runStat.textContent = gameMode === ENDLESS_MODE.id ? 'Раунд' : 'Здоровье';
+      updateSortHeaders();
       scope.textContent = mode === 'local'
         ? 'Локальные результаты в этом браузере.'
         : 'Топ-100 результатов всех игроков.';
@@ -85,11 +115,18 @@ export function createLeaderboard({ showScreen }) {
       status.textContent = entries.length ? '' : 'Пока нет результатов. Сыграй первым!';
     } catch (error) {
       if (current !== version || section.hidden) return;
+      content.hidden = true;
+      pageNumber.textContent = '';
       status.textContent = error instanceof LeaderboardModeUnavailableError
         ? 'Сервер пока не отдаёт отдельную таблицу для этого режима.'
         : 'Не удалось загрузить результаты. Попробуй ещё раз.';
     } finally {
-      if (current === version) status.classList.remove('leaderboard-loading');
+      if (current === version) {
+        status.classList.remove('leaderboard-loading');
+        refresh.disabled = false;
+        content.inert = false;
+        content.removeAttribute('aria-busy');
+      }
     }
   }
 
@@ -97,7 +134,6 @@ export function createLeaderboard({ showScreen }) {
     page = 1;
     sortColumn = 'place';
     direction = 'ascending';
-    sortSelected = false;
     return open();
   }
 
@@ -110,7 +146,6 @@ export function createLeaderboard({ showScreen }) {
         sortColumn = column;
         direction = column === 'place' || column === 'nickname' ? 'ascending' : 'descending';
       }
-      sortSelected = true;
       updateSortHeaders();
       render(1);
     });
@@ -124,7 +159,7 @@ export function createLeaderboard({ showScreen }) {
     });
   }
   document.getElementById('open-leaderboard').addEventListener('click', openWithDefaultSort);
-  section.querySelector('#refresh-leaderboard').addEventListener('click', () => open(page));
+  refresh.addEventListener('click', () => open(page));
   previous.addEventListener('click', () => render(page - 1));
   next.addEventListener('click', () => render(page + 1));
   section.querySelector('#back-home').addEventListener('click', () => {

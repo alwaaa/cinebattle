@@ -12,6 +12,7 @@ import { EVENT_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
 import { createEventManager } from './src/event-manager.js';
 import { renderEventStatus, showEvent, closeEvent } from './src/event-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
+import { createModeSelection } from './src/mode-selection.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { createResultQueue } from './src/results-api.js';
 
@@ -498,14 +499,7 @@ $('skip').addEventListener('click', () => {
   if (phase === 'active') settle(false, performance.now() - startedAt, true);
 });
 const askPlayer = createPlayerDialog();
-const modeDialog = $('mode-dialog');
-function askMode() {
-  modeDialog.returnValue = '';
-  modeDialog.showModal();
-  return new Promise(resolve => {
-    modeDialog.addEventListener('close', () => resolve(modeDialog.returnValue), { once: true });
-  });
-}
+const askMode = createModeSelection($('mode-dialog'));
 let choosing = false;
 async function play(replayMode) {
   if (choosing || phase !== 'idle') return;

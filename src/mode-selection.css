@@ -1,0 +1,338 @@
+@font-face {
+  font-family: Cinema;
+  src: local("Impact");
+  font-weight: 900;
+}
+
+#mode-dialog {
+  --display-font: Cinema, Montserrat, system-ui, sans-serif;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  overflow: clip;
+  border: none;
+  background: #0e0208;
+  color: #fff;
+}
+#mode-dialog::backdrop { background: #0e0208; }
+html:has(#mode-dialog[open]) { overflow: hidden; }
+body:has(#mode-dialog[open]) .intro-art { display: none; }
+
+.mode-stage {
+  --foyer: url("../images/modes/foyer.webp") center / 100% 100% no-repeat;
+  position: relative;
+  left: 50%;
+  translate: -50% 0;
+  width: min(138vw, max(100vw, 164dvh), 204dvh);
+  height: 100%;
+  background: var(--foyer);
+  transition: transform 380ms ease-in;
+}
+.mode-stage:has(.entering) { transform: scale(1.23); }
+/* Bring the four stanchions back in front of the hinged doors. */
+.mode-stage:has(.mode-hall:nth-child(2):last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--foyer);
+  clip-path: polygon(19% 62%, 20.55% 62%, 20.55% 74.4%, 21.5% 75.4%, 21.5% 77%,
+    44.6% 77%, 44.6% 75.3%, 45.4% 74.5%, 45.4% 62%, 54.95% 62%, 54.95% 74.5%,
+    55.8% 75.3%, 55.8% 77%, 79.1% 77%, 79.1% 75.3%, 80% 74.5%, 80% 62%,
+    81.5% 62%, 81.5% 78%, 18% 78%, 18% 75%, 19% 74%);
+}
+#mode-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  inset: 0 auto auto 50%;
+  translate: -50% 0;
+  width: min(43vw, 75dvh);
+  height: 14.5%;
+  margin: 0;
+  font: 900 min(6.15vw, 10.9dvh)/1 var(--display-font);
+  text-transform: uppercase;
+  color: #fff2d6;
+  text-shadow: 0 0 .33em #ff774333;
+  transform: skewX(-15deg);
+}
+#mode-title b {
+  flex: none;
+  white-space: nowrap;
+  transform: scaleX(var(--fit, 1));
+  letter-spacing: .012em;
+  font-weight: inherit;
+}
+#mode-title::before, #mode-title::after {
+  content: "";
+  position: absolute;
+  right: 100%;
+  width: 24%;
+  height: .42em;
+  margin: .17em .2em 0;
+  background: linear-gradient(90deg, transparent, #ff923c 73%, #ffe390);
+  clip-path: polygon(0 100%, 100% 0, 100% 10%, 6% 99%, 100% 29%, 100% 39%,
+    9% 100%, 100% 57%, 100% 67%, 15% 100%, 100% 84%, 100% 94%);
+}
+#mode-title::after { right: auto; left: 100%; transform: scaleX(-1) skewX(-27deg); }
+
+.mode-back {
+  position: absolute;
+  left: 50%;
+  top: 91.6%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: .28em;
+  padding: .2em .5em;
+  min-height: 44px;
+  border: none;
+  border-radius: .2em;
+  color: white;
+  background: none;
+  font: 750 clamp(20px, 4.3dvh, 3.4vw)/1.1 system-ui, sans-serif;
+  text-shadow: 0 .06em .25em #200009;
+}
+.mode-back::before {
+  content: "";
+  width: .49em;
+  height: .49em;
+  rotate: -45deg;
+  border: solid currentColor;
+  border-width: .14em 0 0 .14em;
+}
+.mode-back:hover { color: #ffe4a8; }
+.mode-stage button:focus-visible { outline: 3px solid #fff4ad; outline-offset: 3px; }
+
+.mode-halls {
+  position: absolute;
+  inset: 13% 0 24.4%;
+  display: flex;
+  justify-content: safe center;
+  gap: 5.2%;
+}
+.mode-hall {
+  --active: 0;
+  --swing: calc(44deg * var(--active));
+  position: relative;
+  flex: 0 0 30%;
+  container-type: size;
+  border: 0;
+  padding: 0;
+  border-radius: 12% 12% 2% 2%;
+  background: none;
+  color: white;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity .32s;
+}
+.mode-hall *, .mode-hall::before, .mode-hall::after { pointer-events: none; }
+.mode-hall::before, .mode-hall::after {
+  content: "";
+  position: absolute;
+  inset: 2% -10% -9%;
+  background: radial-gradient(closest-side, var(--light), transparent);
+  opacity: .46;
+  transition: opacity .36s;
+}
+.mode-hall::after {
+  z-index: -1;
+  inset: 88% 5% -34%;
+  background:
+    radial-gradient(ellipse 8% 55% at 50% 26%, #ffefcf, transparent),
+    radial-gradient(ellipse 48% 65% at 50% 19%, var(--light), transparent);
+  mix-blend-mode: screen;
+  opacity: calc(.24 + .48 * var(--active));
+  mask-image: linear-gradient(transparent, black 23%);
+}
+.hall-view, .hall-scene, .hall-art, .hall-pulse, .hall-sign, .hall-sign::before, .hall-sign::after {
+  position: absolute;
+  inset: 0;
+}
+.hall-view {
+  inset: 36% 6% 1.4%;
+  overflow: hidden;
+  background: #1a030d;
+  box-shadow: 0 0 1.2cqw #ffa53b66, 0 .7cqw 1cqw #1c020a;
+}
+.hall-scene {
+  inset: 2% 9% 0;
+  transform: scale(calc(1 + .055 * var(--active)));
+  transition: transform .38s;
+  transform-origin: 50% 86%;
+}
+.entering .hall-scene { transform: scale(1.24); }
+.hall-art, .hall-pulse { width: 100%; height: 100%; }
+.hall-pulse {
+  mask-image: radial-gradient(ellipse 39% 20% at 54% 26%, #000 60%, transparent);
+  mix-blend-mode: screen;
+  animation: hall-glimmer 3.4s ease-in-out infinite alternate;
+}
+.hall-view::before, .hall-view::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: radial-gradient(ellipse 50% 80% at 50% 30%, var(--light), transparent);
+  mix-blend-mode: screen;
+  opacity: calc(.04 + .23 * var(--active));
+  transition: opacity .35s;
+}
+.hall-view::after {
+  mask-image: linear-gradient(black, transparent 70%);
+  background: conic-gradient(from 147deg at 50% 0, transparent, #ffebcc66 22deg,
+    transparent 30deg, #fff5 32deg, transparent 38deg, #fffff455 45deg, transparent 62deg);
+  transform-origin: 50% 0;
+  animation: hall-rays 5s ease-in-out infinite alternate;
+}
+.hall-mist, .hall-kernel { position: absolute; }
+.hall-mist {
+  width: 116%;
+  left: -8%;
+  bottom: -7%;
+  animation: hall-smoke 8s ease-in-out infinite alternate;
+}
+.hall-kernel { animation: hall-float ease-in-out infinite alternate; }
+
+.hall-sign {
+  bottom: 58%;
+  background: url("../images/modes/marquee.webp") center / 100% 100%;
+  filter: brightness(calc(1 + .25 * var(--active)));
+  transition: filter .35s;
+}
+.hall-sign::before, .hall-sign::after {
+  content: "";
+  background: inherit;
+}
+.hall-sign::before {
+  filter: hue-rotate(var(--tint));
+  mask-image: radial-gradient(ellipse 45% 21% at 50% 56%, black 70%, transparent);
+}
+.hall-sign::after {
+  mix-blend-mode: screen;
+  mask-image: linear-gradient(black 32%, transparent 46% 71%, black 87%);
+  animation: hall-glimmer 2.8s ease-in-out infinite alternate;
+}
+.mode-hall:nth-child(even) .hall-sign::after { animation-delay: -2s; }
+.hall-name, .hall-subtitle {
+  position: absolute;
+  inset: 47.5% 10% auto;
+  display: flex;
+  justify-content: center;
+  white-space: pre;
+  line-height: 1;
+}
+.hall-name b, .hall-subtitle b {
+  transform: translateY(-50%) scaleX(var(--fit, 1));
+  flex: none;
+}
+.hall-name b {
+  font: 900 min(12.1cqw, 10.2cqh)/1 var(--display-font);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  transform: translateY(-50%) skewX(-12deg) scaleX(var(--fit, 1));
+  color: var(--neon);
+  text-shadow: 0 .035em .025em #2e010e, 0 0 .09em var(--light), 0 0 .27em var(--light);
+  paint-order: stroke fill;
+  -webkit-text-stroke: .018em #fff7;
+}
+.hall-name b:has(:nth-child(13)) { font-size: min(11.4cqw, 9.4cqh); }
+.hall-name b span { display: inline-block; }
+.hall-subtitle { inset: 71% 16% auto; }
+.hall-subtitle b {
+  font: 700 min(6.3cqw, 5.1cqh)/1 Arial, sans-serif;
+  text-shadow: 0 .06em .15em #210016;
+}
+.hall-door {
+  position: absolute;
+  top: 35.5%;
+  height: 65%;
+  width: 18.5%;
+  left: 5.5%;
+  transform-origin: left center;
+  transform: perspective(95cqw) rotateY(var(--swing));
+  transition: transform .38s cubic-bezier(.22,.6,.35,1);
+}
+.hall-door.right {
+  left: 76%;
+  scale: -1 1;
+  transform-origin: center;
+  transform: translateX(-50%) perspective(95cqw) rotateY(var(--swing)) translateX(50%);
+}
+
+.mode-hall:is(:focus-visible, .entering) { --active: 1; }
+.mode-halls:has(:focus-visible, .entering) .mode-hall:not(:focus-visible, .entering) { opacity: .75; }
+@media (hover: hover) {
+  .mode-hall:hover { --active: 1; }
+  .mode-halls:has(:hover):not(:has(.entering)) .mode-hall:not(:hover, :focus-visible) { opacity: .75; }
+}
+.mode-hall.entering { --swing: 80deg; }
+
+@keyframes hall-glimmer { from { opacity: .08; } to { opacity: .39; } }
+@keyframes hall-rays {
+  from { transform: rotate(-6deg); opacity: .18; }
+  to { transform: rotate(7deg); opacity: .55; }
+}
+@keyframes hall-smoke {
+  from { transform: translate(-5%, 6%); opacity: .34; }
+  to { transform: translate(6%, -6%); opacity: .62; }
+}
+@keyframes hall-float {
+  from { transform: translateY(-18%) rotate(-12deg); }
+  to { transform: translateY(28%) rotate(18deg); }
+}
+
+/* A third entrance uses the middle of the stage. Longer rows scroll natively. */
+.mode-stage:has(.mode-hall:nth-child(3)), .mode-stage:has(.mode-hall:only-child) {
+  width: 100%;
+  background-image: url("../images/modes/portrait.webp");
+}
+.mode-halls:has(.mode-hall:nth-child(3)) {
+  inset: 17% 0 7%;
+  padding: 1dvh 3vw 7dvh;
+  gap: 2vw;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-color: #c89558 #210510;
+  scrollbar-width: thin;
+}
+.mode-halls:has(.mode-hall:nth-child(3)) .mode-hall {
+  flex-basis: clamp(41dvh, 28vw, 60dvh);
+  scroll-snap-align: center;
+}
+@media (max-aspect-ratio: 1/1) {
+  .mode-stage {
+    width: 100%;
+    --foyer: url("../images/modes/portrait.webp") center / 100% 100% no-repeat;
+  }
+  .mode-stage:has(.mode-hall:nth-child(2):last-child)::after { display: none; }
+  #mode-title { width: min(67vw, 40dvh); height: 9%; font-size: min(10vw, 5.8dvh); }
+  #mode-title::before, #mode-title::after { width: 15%; }
+  .mode-halls:not(:has(.mode-hall:nth-child(3))) {
+    inset: 9% 0 13%;
+    flex-direction: column;
+    align-items: center;
+    gap: 2%;
+  }
+  .mode-hall { width: min(78vw, 37dvh); flex-basis: 49%; }
+  .mode-hall::after { bottom: -10%; }
+  .mode-back { top: 93%; font-size: clamp(20px, 3.3dvh, 7vw); }
+  .mode-halls:has(.mode-hall:nth-child(3)) .mode-hall { flex-basis: min(84vw, 55dvh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-hall { --swing: 0deg; }
+  .mode-hall .hall-scene { transform: none; }
+  .hall-mist, .hall-pulse, .hall-sign::after { opacity: .25; }
+  .hall-view::after { opacity: .15; }
+}
+@media (forced-colors: active) {
+  .mode-hall, .mode-back { border: 2px solid ButtonText; }
+  .mode-stage button:focus-visible { outline-color: Highlight; }
+  .hall-sign::before, .hall-sign::after { display: none; }
+}

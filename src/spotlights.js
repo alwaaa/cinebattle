@@ -32,6 +32,7 @@ const settings = {
 const canvas = document.querySelector('.spotlights');
 const context = canvas.getContext('2d');
 const home = document.getElementById('start');
+const modeDialog = document.getElementById('mode-dialog');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(any-pointer: fine)');
 const forcedColors = matchMedia('(forced-colors: active)');
@@ -446,7 +447,7 @@ function initSpotlights() {
   }
 
   function syncScene() {
-    const visible = !home.hidden && !document.hidden && !forcedColors.matches;
+    const visible = !home.hidden && !modeDialog.open && !document.hidden && !forcedColors.matches;
     if (visible && !sceneEvents) {
       sceneEvents = new AbortController();
       const options = { passive: true, signal: sceneEvents.signal };
@@ -467,6 +468,7 @@ function initSpotlights() {
   }
 
   new MutationObserver(syncScene).observe(home, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(syncScene).observe(modeDialog, { attributes: true, attributeFilter: ['open'] });
   document.addEventListener('visibilitychange', syncScene);
   forcedColors.addEventListener('change', syncScene);
   finePointer.addEventListener('change', measure);

@@ -15,6 +15,7 @@
         <link rel="stylesheet" href="src/leaderboard.css" />
         <link rel="stylesheet" href="src/spotlights.css" />
         <link rel="stylesheet" href="src/home.css" />
+        <link rel="stylesheet" href="src/mode-selection.css" />
         <script type="module" src="src/home.js"></script>
         <script type="module" src="game.js"></script>
         <script type="module" src="src/spotlights.js"></script>
@@ -359,22 +360,12 @@
                 <button class="quiet" autofocus>Закрыть</button>
             </form>
         </dialog>
-        <dialog id="mode-dialog" class="player-dialog" aria-labelledby="mode-title">
-            <form method="dialog">
-                <h2 id="mode-title">Выбери режим</h2>
-                <div class="mode-options">
-                    <button class="mode-option mode-option-endless" value="endless" autofocus>
-                        <span>Бесконечный забег <small>С битвами против боссов</small></span>
-                        <span class="mode-option-symbol" aria-hidden="true">∞</span>
-                    </button>
-                    <button class="mode-option mode-option-classic" value="classic">
-                        <span>Классика <small>(10 раундов)</small></span>
-                    </button>
-                </div>
-                <div class="dialog-actions">
-                    <button class="quiet" value="">Отмена</button>
-                </div>
-            </form>
+        <dialog id="mode-dialog" aria-labelledby="mode-title">
+            <div class="mode-stage">
+                <h2 id="mode-title"><b>Выбери режим</b></h2>
+                <div class="mode-halls"></div>
+                <button class="mode-back" type="button">Назад</button>
+            </div>
         </dialog>
     </body>
 </html>

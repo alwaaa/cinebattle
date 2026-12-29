@@ -96,27 +96,29 @@ export function createModeSelection(dialog) {
     fit.observe(label.parentElement);
   }
 
-  let resolveChoice, timer;
+  let resolveChoice, entering;
   halls.addEventListener('focusin', ({ target }) => {
     if (halls.scrollWidth > halls.clientWidth) {
       target.scrollIntoView({ block: 'nearest', inline: 'center' });
     }
   });
-  halls.addEventListener('click', event => {
+  halls.addEventListener('click', async event => {
     const hall = event.target.closest('.mode-hall');
-    if (!hall || timer) return;
+    if (!hall || entering) return;
     if (reduced.matches) return dialog.close(hall.value);
     const rect = hall.getBoundingClientRect();
     const bounds = stage.getBoundingClientRect();
     stage.style.transformOrigin = `${rect.x - bounds.x + rect.width / 2}px ${rect.y - bounds.y + rect.height * .7}px`;
+    entering = hall;
     hall.classList.add('entering');
-    timer = setTimeout(() => dialog.close(hall.value), 380);
+    // Wait for the camera only. The animations inside the halls loop indefinitely.
+    await Promise.allSettled(stage.getAnimations().map(animation => animation.finished));
+    if (dialog.open && entering === hall) dialog.close(hall.value);
   });
   dialog.querySelector('.mode-back').addEventListener('click', () => dialog.close(''));
   dialog.addEventListener('close', () => {
-    clearTimeout(timer);
-    timer = undefined;
-    halls.querySelector('.entering')?.classList.remove('entering');
+    entering?.classList.remove('entering');
+    entering = undefined;
     resolveChoice(dialog.returnValue);
   });
 

@@ -24,6 +24,7 @@ html:has(#mode-dialog[open]) { overflow: hidden; }
 body:has(#mode-dialog[open]) .intro-art { display: none; }
 
 .mode-stage {
+  --entry-duration: 600ms;
   --foyer: url("../images/modes/foyer.webp") center / 100% 100% no-repeat;
   position: relative;
   left: 50%;
@@ -31,7 +32,7 @@ body:has(#mode-dialog[open]) .intro-art { display: none; }
   width: min(138vw, max(100vw, 164dvh), 204dvh);
   height: 100%;
   background: var(--foyer);
-  transition: transform 380ms ease-in;
+  transition: transform var(--entry-duration) ease-in-out;
 }
 .mode-stage:has(.entering) { transform: scale(1.23); }
 /* Bring the four stanchions back in front of the hinged doors. */
@@ -163,7 +164,7 @@ body:has(#mode-dialog[open]) .intro-art { display: none; }
 .hall-scene {
   inset: 2% 9% 0;
   transform: scale(calc(1 + .055 * var(--active)));
-  transition: transform .38s;
+  transition: transform var(--motion-duration, .38s);
   transform-origin: 50% 86%;
 }
 .entering .hall-scene { transform: scale(1.24); }
@@ -256,7 +257,7 @@ body:has(#mode-dialog[open]) .intro-art { display: none; }
   left: 5.5%;
   transform-origin: left center;
   transform: perspective(95cqw) rotateY(var(--swing));
-  transition: transform .38s cubic-bezier(.22,.6,.35,1);
+  transition: transform var(--motion-duration, .38s) cubic-bezier(.22,.6,.35,1);
 }
 .hall-door.right {
   left: 76%;
@@ -271,7 +272,10 @@ body:has(#mode-dialog[open]) .intro-art { display: none; }
   .mode-hall:hover { --active: 1; }
   .mode-halls:has(:hover):not(:has(.entering)) .mode-hall:not(:hover, :focus-visible) { opacity: .75; }
 }
-.mode-hall.entering { --swing: 80deg; }
+.mode-hall.entering {
+  --swing: 80deg;
+  --motion-duration: var(--entry-duration);
+}
 
 @keyframes hall-glimmer { from { opacity: .08; } to { opacity: .39; } }
 @keyframes hall-rays {

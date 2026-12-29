@@ -330,14 +330,16 @@ function afterFeedback(callback, delay = 1250) {
     if (token === session && phase === 'feedback') callback();
   }, delay);
 }
-function finishBattle() {
+function finishBattle(outcome, loss) {
   phase = 'feedback';
   runHistory.recordBoss(fight);
   completedRounds++;
   if (fight.battle.status === 'lost') {
     // The leaderboard uses zero terminal HP for all endless defeats.
     queueFinishedResult(0);
-    end(fight.config.name);
+    if (!currentRound) return end(fight.config.name);
+    hud();
+    showFeedback('bad', outcome, [healthFeedback(-loss)], true);
     return;
   }
   state = fight.reward.state;
@@ -352,7 +354,7 @@ function finishBattle() {
 function settleBoss(outcome, elapsed) {
   const { correct, loss, blocked } = fight.answer(outcome, elapsed);
   if (outcome !== 'skip') playFeedback(correct);
-  if (fight.battle.status !== 'ready') return finishBattle();
+  if (fight.battle.status !== 'ready') return finishBattle(outcome, loss);
   hud();
   const detail = blocked ? 'Репетиция защитила от ошибки' : (correct ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
   showFeedback(correct ? 'good' : 'bad', outcome, [detail]);
@@ -398,12 +400,7 @@ function settle(correct, elapsed, skipped = false) {
       : 'Контракт провален (штраф ' + contract.penalty + ' HP)';
     details.push(notice);
   }
-  if (healthChange !== 0) {
-    const health = document.createElement('strong');
-    health.className = healthChange > 0 ? 'feedback-health-gain' : 'feedback-health-loss';
-    health.textContent = (healthChange > 0 ? '+' : '−') + fmt(Math.abs(healthChange)) + ' HP';
-    details.push(health);
-  }
+  if (healthChange !== 0) details.push(healthFeedback(healthChange));
   if (damageFeedback?.skipGuardId) {
     details.push('Монтажные ножницы сохранили HP и серии');
   } else if (damageFeedback?.shielded) {
@@ -417,6 +414,12 @@ function settle(correct, elapsed, skipped = false) {
   if (damageFeedback?.streakGuardId) details.push('Дублёр сохранил серии');
   showFeedback(tone, answer, details, showGameOver);
   if (!showGameOver) afterFeedback(finished ? end : advanceRound);
+}
+function healthFeedback(change) {
+  const health = document.createElement('strong');
+  health.className = change > 0 ? 'feedback-health-gain' : 'feedback-health-loss';
+  health.textContent = (change > 0 ? '+' : '−') + fmt(Math.abs(change)) + ' HP';
+  return health;
 }
 function showFeedback(tone, answer, details, showGameOver = false) {
   const feedback = $('feedback');
@@ -566,7 +569,7 @@ $('rules-home').addEventListener('click', () => {
 $('play').addEventListener('click', () => play());
 $('again').addEventListener('click', () => play(mode.id));
 $('show-results').addEventListener('click', () => {
-  if (phase === 'feedback' && !$('show-results').hidden) end();
+  if (phase === 'feedback' && !$('show-results').hidden) end(fight?.config.name);
 });
 $('retry-frame').addEventListener('click', () => {
   if (phase === 'frame-error') void nextQuestion();

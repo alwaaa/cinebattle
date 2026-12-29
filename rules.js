@@ -1,6 +1,7 @@
 import { eligibleItems, ITEMS } from './src/items.js';
 import { acquireItem, applyItemDamage, createInventory, roundModifiers, scoreModifiers, recordCorrectAnswer, recordMistake } from './src/inventory.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
+import { finishEventEffects, withEventTime } from './src/event-effects.js';
 export { normalize, matchesMovie } from './src/answer-validation.js';
 
 export const RULES = Object.freeze({
@@ -9,7 +10,7 @@ export const RULES = Object.freeze({
 });
 
 export function createRun() {
-  return { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory() };
+  return { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory(), events: {} };
 }
 
 export function isRewardRound(completedRounds, totalRounds = RULES.rounds, rewardEvery = RULES.rewardEvery) {
@@ -95,9 +96,9 @@ function calculateScoreBound(mode) {
 
 export function roundDurationMs(inventory, context = {}) {
   if (!inventory) return RULES.roundMs;
-  const { timeAddMs, timeFactor } = roundModifiers(inventory, context);
+  const { timeAddMs, timeFactor } = roundModifiers(inventory, context.permanentOnly ? {} : context);
   const durationMs = Math.max(1, (RULES.roundMs + timeAddMs) * timeFactor);
-  return durationMs + inventory.nextRoundTimeBonusMs;
+  return withEventTime(durationMs, context.state) + (context.permanentOnly ? 0 : inventory.nextRoundTimeBonusMs);
 }
 export function pointsForElapsed(elapsedMs) {
   if (!Number.isFinite(elapsedMs) || elapsedMs >= RULES.roundMs) return 0;
@@ -119,18 +120,19 @@ export function resolveRound(state, correct, elapsedMs, durationMs, context = {}
   eventContext.outcome = valid ? 'correct' : elapsedMs >= durationMs ? 'timeout' : context.outcome === 'skip' ? 'skip' : 'mistake';
   if (!valid) {
     const { state: next, damageFeedback } = resolveMistake(state, eventContext);
-    return { ...next, earned: 0, valid, ...(damageFeedback && { damageFeedback }) };
+    return { ...finishEventEffects(next, valid), earned: 0, valid, ...(damageFeedback && { damageFeedback }) };
   }
   // Extra time keeps the existing minimum reward after the original time limit.
   const baseScore = elapsedMs < RULES.roundMs ? pointsForElapsed(elapsedMs) : 1;
   const { inventory } = state;
   const resolved = inventory ? resolveCorrect(state, baseScore, eventContext) : { ...state, earned: baseScore };
-  return { ...resolved, score: state.score + resolved.earned, correct: state.correct + 1, valid };
+  return finishEventEffects({ ...resolved, score: state.score + resolved.earned, correct: state.correct + 1, valid }, valid);
 }
 
 function resolveCorrect(state, baseScore, context) {
   const { inventory, health, maxHealth } = state;
-  const earned = scoreFor(baseScore, scoreModifiers(inventory, health, context.elapsedMs, context));
+  const earned = scoreFor(baseScore * (state.events?.horror?.factor ?? 1),
+    scoreModifiers(inventory, health, context.elapsedMs, context));
   const answer = recordCorrectAnswer(inventory, { ...context, earned });
   // Apply healing and the cost of the same answer together, then cap at maximum HP.
   const healed = { ...state, health: health + answer.heal };
@@ -143,22 +145,22 @@ function resolveCorrect(state, baseScore, context) {
   };
 }
 export function skipRound(state, context = {}) {
-  return resolveMistake(state, { ...context, outcome: 'skip' }).state;
+  return finishEventEffects(resolveMistake(state, { ...context, outcome: 'skip' }).state, false);
 }
 
 function resolveMistake(state, context) {
   if (!state.inventory) return { state: { ...state, health: Math.max(0, state.health - RULES.penalty) } };
   const { inventory, health, protected: shielded, survived, reducedDamage, skipGuardId, streakGuardId } =
-    recordMistake(state.inventory, { ...context, state, baseDamage: RULES.penalty });
+    recordMistake(state.inventory, { ...context, state, baseDamage: RULES.penalty * (state.events?.horror?.factor ?? 1) });
   return {
     state: { ...state, health, inventory },
     damageFeedback: { shielded, survived, reducedDamage, skipGuardId, streakGuardId }
   };
 }
-export function shuffled(list) {
+export function shuffled(list, random = Math.random) {
   const copy = [...list];
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;

@@ -32,7 +32,10 @@ export function roundModifiers(inventory, context = {}) {
 }
 
 export function scoreModifiers(inventory, health, elapsedMs = Infinity, context = {}) {
-  return dispatch(ITEM_EVENTS.SCORE, inventory, { ...context, health, elapsedMs });
+  const scope = context.permanentOnly ? { roundNumber: 0 } : context;
+  const mods = dispatch(ITEM_EVENTS.SCORE, inventory, { ...scope, health, elapsedMs });
+  mods.permanentScore = Math.max(0.25, mods.permanentScore + (context.state?.events?.scoreHundredths ?? 0) / 100);
+  return mods;
 }
 
 export function itemModifiers(inventory, health, elapsedMs = Infinity, context = {}) {

@@ -77,6 +77,10 @@ export const ITEMS = Object.freeze([
     { missingHealthHealFraction: 0.25, instant: true })
 ]);
 
+export function itemCharges(effects) {
+  return effects.chargesPerPickup || effects.shield || effects.lethalGuard || effects.skipGuard || effects.streakGuard;
+}
+
 export function eligibleItems(health, maxHealth, context = {}) {
   return ITEMS.filter(item => item.scope !== 'boss' && processItemEvent(ITEM_EVENTS.REWARD, {
     ...context, health, maxHealth, entries: [{ item, count: 1 }]

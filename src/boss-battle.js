@@ -1,4 +1,5 @@
 import { inventoryEntries } from './inventory.js';
+import { clearRehearsal } from './event-effects.js';
 
 // Hooks only see the fight, never the main run or its inventory.
 function applyEffects(battle, event, data = {}) {
@@ -33,7 +34,7 @@ export function createBossBattle(config, roundNumber, run, entries = inventoryEn
     playerHp: config.playerStartHp, playerMaxHp: config.playerMaxHp,
     correct: 0, wrong: 0, question: 0,
     effects: entries.map(({ item, count }) => ({ id: item.id, hooks: item.bossEffects, count })),
-    modifiers: {}, charges: {}
+    modifiers: {}, charges: {}, rehearsal: { ...run.events?.rehearsal }
   };
   const questions = [];
   let reward;
@@ -43,10 +44,11 @@ export function createBossBattle(config, roundNumber, run, entries = inventoryEn
     if (battle.bossHp > 0 && battle.playerHp > 0) return;
     battle.status = battle.playerHp > 0 ? 'won' : 'lost';
     if (battle.status === 'won') {
-      reward = victoryReward(run, config, roundNumber);
+      reward = victoryReward(clearRehearsal(run), config, roundNumber);
       applyEffects(battle, 'victory');
     }
     applyEffects(battle, 'end');
+    battle.rehearsal = {};
   }
 
   const start = applyEffects(battle, 'start', { openingDamage: 0 });
@@ -71,10 +73,14 @@ export function createBossBattle(config, roundNumber, run, entries = inventoryEn
       elapsedMs = Math.floor(elapsedMs);
       questions.push([outcome, elapsedMs]);
       const correct = outcome === 'correct';
+      if (!correct && battle.rehearsal.defense) {
+        delete battle.rehearsal.defense;
+        return { correct, loss: 0, blocked: true };
+      }
       if (correct) battle.correct++;
       else battle.wrong++;
       const loss = correct
-        ? damage(battle, 'boss', config.damageToBoss)
+        ? damage(battle, 'boss', config.damageToBoss + (battle.rehearsal.attack ?? 0))
         : damage(battle, 'player', config.damageToPlayer);
       applyEffects(battle, correct ? 'correct' : 'mistake', { outcome, elapsedMs, loss });
       checkEnd();

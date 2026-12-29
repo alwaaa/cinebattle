@@ -53,7 +53,7 @@ const events = {
     finish(result, { state, item }) {
       const { inventory } = state;
       if (item.effects.unique && inventory.counts[item.id]) return state;
-      const { runLimit } = item.effects;
+      const runLimit = item.effects.unique ? 1 : item.effects.runLimit;
       const acquiredCount = inventory.acquiredCounts?.[item.id] ?? 0;
       if (runLimit && acquiredCount >= runLimit) return state;
       const maxHealth = state.maxHealth + result.maxHealthAdd;
@@ -147,7 +147,12 @@ const events = {
       damage: 0, progress: { ...inventory.progress }
     }),
     handlers: {
-      streakScoreHundredths: add('streakBonusHundredths'),
+      streakScoreHundredths(result, value, count, context, item) {
+        // Copies may have joined the streak on different answers.
+        const previous = result.progress[item.id] ?? [];
+        result.progress[item.id] = Array.from({ length: count }, (_, i) => (previous[i] ?? 0) + value);
+        result.streakBonusHundredths += value * count;
+      },
       streakHeal: add('streakHeal'),
       correctDamage: add('damage'),
       correctCycleFactor({ progress }, value, count, context, item) {
@@ -198,6 +203,9 @@ const events = {
       },
       streakAwardHundredths({ streakItems }, value, count, context, item) {
         streakItems.push(item.id);
+      },
+      streakScoreHundredths({ streakItems }, value, count, context, item) {
+        streakItems.push(item.id);
       }
     },
     finish({ nextRoundTimeBonusMs, skipGuardId, streakGuardId, streakItems },
@@ -212,6 +220,7 @@ const events = {
         next.healingStreak = 0;
         for (const id of streakItems) {
           const progress = inventory.progress?.[id];
+          if (Array.isArray(progress)) next.progress = { ...next.progress, [id]: [] };
           if (progress?.answers) next.progress = { ...next.progress, [id]: { ...progress, answers: 0 } };
         }
       }
@@ -270,7 +279,7 @@ const events = {
         if (value && !(health < maxHealth) && !item.effects.allowAtFullHealth) result.eligible = false;
       },
       unique(result, value, count, { state }, item) {
-        if (value && state?.inventory?.counts[item.id]) result.eligible = false;
+        if (value && (state?.inventory?.counts[item.id] || state?.inventory?.acquiredCounts?.[item.id])) result.eligible = false;
       },
       runLimit(result, value, count, { state }, item) {
         if ((state?.inventory?.acquiredCounts?.[item.id] ?? 0) >= value) result.eligible = false;

@@ -7,7 +7,8 @@ import { planRound } from '../src/boss-config.js';
 import { createBossBattle } from '../src/boss-battle.js';
 import { eligibleItems } from '../src/items.js';
 import { acquireItem } from '../src/inventory.js';
-import { BOSS_HISTORY_VERSION, collectedItems, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
+import { BOSS_HISTORY_VERSION, EVENT_HISTORY_VERSION, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
+import { createEventManager, EVENT_INTERVAL } from '../src/event-manager.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
 const maxClassicHealth = maxRunHealth(CLASSIC_MODE);
@@ -25,6 +26,13 @@ function validateHistory(input, mode) {
       roundHistory.length > MAX_RECORDED_ROUNDS) invalid();
 
   let state = createRun();
+  const recorded = [];
+  let events, eventIndex = 0;
+  if (input.historyVersion === EVENT_HISTORY_VERSION) {
+    if (!Number.isInteger(input.eventSeed) || input.eventSeed < 0 || input.eventSeed > 0xffffffff ||
+        !Array.isArray(input.eventHistory) || input.eventHistory.length !== Math.floor((completedRounds - 1) / EVENT_INTERVAL)) invalid();
+    events = createEventManager(input.eventSeed);
+  }
   // Pending results from older clients used ordinary rounds throughout.
   const schedule = input.historyVersion === undefined ? { enabled: false } : undefined;
   for (const [index, round] of roundHistory.entries()) {
@@ -32,6 +40,21 @@ function validateHistory(input, mode) {
     const [outcome, elapsedMs, itemId] = round;
     const context = { roundNumber: index + 1, mode };
     const { boss, reward: hasReward } = planRound(state, mode, context.roundNumber, schedule);
+    if (hasReward) {
+      const item = eligibleItems(state.health, state.maxHealth, { ...context, state }).find(item => item.id === itemId);
+      if (!item) invalid();
+      state = acquireItem(state, item, context);
+      recorded.push(item.id);
+    }
+    const pending = events?.open(state, context);
+    if (pending) {
+      const row = input.eventHistory[eventIndex++];
+      if (!Array.isArray(row) || row.length < 2 || row.length > 4 || row[0] !== pending.event.id) invalid();
+      const result = pending.choose(...row.slice(1));
+      if (!result) invalid();
+      state = result.state;
+      recorded.push(...result.items.map(item => item.id));
+    }
     if (boss) {
       const [kind, id, questions] = round;
       if (round.length !== 3 || kind !== 'boss' || id !== boss.id || !Array.isArray(questions)) invalid();
@@ -42,7 +65,7 @@ function validateHistory(input, mode) {
       }
       if (fight.battle.status === 'lost') {
         if (index + 1 !== completedRounds || input.health !== 0 || state.score !== input.score) invalid();
-        return;
+        return recorded;
       }
       if (!fight.reward) invalid();
       state = fight.reward.state;
@@ -51,16 +74,12 @@ function validateHistory(input, mode) {
     if (round.length !== (hasReward ? 3 : 2) ||
         !['correct', 'mistake', 'skip', 'timeout'].includes(outcome) ||
         !Number.isFinite(elapsedMs) || elapsedMs < 0) invalid();
-    if (hasReward) {
-      const item = eligibleItems(state.health, state.maxHealth, { ...context, state }).find(item => item.id === itemId);
-      if (!item) invalid();
-      state = acquireItem(state, item, context);
-    }
     state = resolveRound(state, outcome === 'correct', elapsedMs, undefined, { ...context, outcome });
     if (state.inventory.previousRound.outcome !== outcome) invalid();
   }
   if (!isRunFinished(state.health, completedRounds, mode) ||
       state.score !== input.score || state.health !== input.health) invalid();
+  return recorded;
 }
 
 export function validateResult(input) {
@@ -72,8 +91,11 @@ export function validateResult(input) {
   }
   const mode = resultMode(input);
   const { completedRounds } = input;
-  if (input.historyVersion !== undefined && (input.historyVersion !== BOSS_HISTORY_VERSION ||
-      mode !== ENDLESS_MODE.id || input.roundHistory === undefined)) {
+  const withEvents = input.historyVersion === EVENT_HISTORY_VERSION;
+  const bossHistory = input.historyVersion === BOSS_HISTORY_VERSION && mode === ENDLESS_MODE.id;
+  const versioned = input.historyVersion !== undefined;
+  if ((versioned && (!withEvents && !bossHistory || input.roundHistory === undefined)) ||
+      (!withEvents && (input.eventHistory !== undefined || input.eventSeed !== undefined))) {
     throw new Error('Некорректная история раундов.');
   }
   if (!isGameMode(mode)) throw new Error('Некорректный режим.');
@@ -82,7 +104,8 @@ export function validateResult(input) {
       throw new Error('Некорректный результат забега.');
     }
   } else {
-    validateClassicValues(input);
+    // Event rewards can exceed legacy bounds. V3 requires an exact replay of all totals.
+    if (!withEvents) validateClassicValues(input);
     if ((input.mode !== undefined || completedRounds !== undefined) &&
         (!Number.isSafeInteger(completedRounds) || completedRounds < 1 || completedRounds > CLASSIC_MODE.rounds ||
           !isRunFinished(input.health, completedRounds, CLASSIC_MODE))) {
@@ -100,9 +123,8 @@ export function validateResult(input) {
       !items.every(id => typeof id === 'string' && /^[a-z][a-z0-9_]{0,47}$/.test(id)))) {
     throw new Error('Некорректная история предметов.');
   }
-  if (input.roundHistory !== undefined) validateHistory(input, mode === ENDLESS_MODE.id ? ENDLESS_MODE : CLASSIC_MODE);
-  if (input.historyVersion === BOSS_HISTORY_VERSION) {
-    const recorded = collectedItems(input.roundHistory);
+  const recorded = input.roundHistory !== undefined && validateHistory(input, mode === ENDLESS_MODE.id ? ENDLESS_MODE : CLASSIC_MODE);
+  if (versioned) {
     if (items && (items.length !== recorded.length || items.some((id, i) => id !== recorded[i]))) {
       throw new Error('Некорректная история предметов.');
     }

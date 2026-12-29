@@ -4,26 +4,28 @@ export const MAX_RECORDED_ROUNDS = 4096;
 export const MAX_RESULT_ITEMS = 4096;
 export const RESULT_BODY_LIMIT = 256 * 1024;
 export const BOSS_HISTORY_VERSION = 2;
+export const EVENT_HISTORY_VERSION = 3;
 
 export function collectedItems(rounds) {
   return rounds.flatMap(([kind, , itemId]) => kind === 'boss' || itemId === undefined ? [] : [itemId]);
 }
 
-export function createRunHistory(historyVersion) {
+export function createRunHistory(historyVersion, eventSeed) {
   let rounds = [];
-  let items;
+  let items = [];
+  let eventHistory = [];
+  let eventItems = [];
 
   function append(round, itemId) {
-    if (rounds?.length === MAX_RECORDED_ROUNDS) {
-      items = collectedItems(rounds);
-      rounds = null;
+    if (rounds?.length === MAX_RECORDED_ROUNDS) rounds = eventHistory = null;
+    rounds?.push(round);
+    if (items) {
+      // The scheduled reward precedes the event, even though it is recorded with the next answer.
+      if (itemId !== undefined) items.push(itemId);
+      items.push(...eventItems);
+      if (items.length > MAX_RESULT_ITEMS) items = null;
     }
-    if (rounds) rounds.push(round);
-    else if (items && itemId !== undefined) {
-      // Keep saving the result if a run outgrows the item payload budget.
-      if (items.length === MAX_RESULT_ITEMS) items = null;
-      else items.push(itemId);
-    }
+    eventItems = [];
   }
 
   return {
@@ -33,9 +35,14 @@ export function createRunHistory(historyVersion) {
     recordBoss(fight) {
       append(['boss', fight.battle.bossId, fight.questions]);
     },
+    recordEvent(result) {
+      eventHistory?.push(result.record);
+      eventItems = result.items.map(item => item.id);
+    },
     result() {
-      if (rounds) return { roundHistory: rounds, items: collectedItems(rounds), ...(historyVersion && { historyVersion }) };
-      return items ? { items } : {};
+      if (rounds) return { roundHistory: rounds.slice(), items: items.slice(), ...(historyVersion && { historyVersion }),
+        ...(historyVersion === EVENT_HISTORY_VERSION && { eventSeed, eventHistory: eventHistory.slice() }) };
+      return items ? { items: items.slice() } : {};
     }
   };
 }

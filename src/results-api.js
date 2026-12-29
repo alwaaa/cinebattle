@@ -4,7 +4,7 @@ import { apiBase } from './api-base.js';
 import { CLASSIC_MODE } from './classic-mode.js';
 import { resultMode } from './game-modes.js';
 import { topTenPlace } from './rank-results.js';
-import { BOSS_HISTORY_VERSION } from './run-history.js';
+import { BOSS_HISTORY_VERSION, EVENT_HISTORY_VERSION } from './run-history.js';
 
 let mode;
 
@@ -66,7 +66,8 @@ async function sendResult(result) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // The server derives these items from the replay. Avoid sending them twice.
-      body: JSON.stringify(result.historyVersion === BOSS_HISTORY_VERSION ? { ...result, items: undefined } : result)
+      body: JSON.stringify([BOSS_HISTORY_VERSION, EVENT_HISTORY_VERSION].includes(result.historyVersion)
+        ? { ...result, items: undefined } : result)
     });
     const html = response.headers.get('Content-Type')?.includes('text/html');
     const receipt = response.ok && !html ? await response.json() : null;

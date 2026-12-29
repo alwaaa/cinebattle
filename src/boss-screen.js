@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ru-RU').format;
 const hp = value => fmt(value) + ' HP';
 
-export function showBossIntro(config, roundNumber) {
+export function showBossIntro(config, roundNumber, rehearsal) {
   $('run-hud').hidden = $('inventory').hidden = $('round-view').hidden = true;
   $('boss-intro').hidden = false;
   $('boss-round').textContent = roundNumber;
@@ -10,7 +10,7 @@ export function showBossIntro(config, roundNumber) {
   $('boss-start-hp').textContent = hp(config.playerStartHp);
   $('boss-max-hp').textContent = hp(config.bossMaxHp);
   $('boss-seconds').textContent = fmt(config.questionMs / 1000) + ' с';
-  $('boss-hit').textContent = hp(config.damageToBoss);
+  $('boss-hit').textContent = hp(config.damageToBoss + (rehearsal?.attack ?? 0));
   $('player-hit').textContent = hp(config.damageToPlayer);
   $('boss-points').textContent = '+' + fmt(config.points) + ' очков';
   $('boss-heal').textContent = fmt(config.healFraction * 100) + '%';

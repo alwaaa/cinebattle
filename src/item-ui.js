@@ -1,4 +1,5 @@
 import { inventoryEntries } from './inventory.js';
+import { itemCharges } from './items.js';
 
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 function label(tag, text, className) {
@@ -45,10 +46,6 @@ const rewardEffects = {
   rewind: ['+10 HP за следующий верный ответ', 'После ошибки, пропуска или тайм-аута'],
   stunt_medkit: ['Восстанавливает 25% недостающего здоровья'],
 };
-
-function itemCharges(effects) {
-  return effects.chargesPerPickup || effects.shield || effects.lethalGuard || effects.skipGuard || effects.streakGuard;
-}
 
 function itemStatuses({ effects }) {
   const charges = itemCharges(effects);
@@ -167,6 +164,7 @@ export function renderReward(container, choices, onChoose) {
     });
     return card;
   }));
+  return tooltip.dispose;
 }
 
 export function createItemCatalogPage(items) {

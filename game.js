@@ -8,7 +8,9 @@ import { showBossIntro, renderBossHud, showVictory, closeBossScreen } from './sr
 import { acquireItem, itemModifiers } from './src/inventory.js';
 import { ITEMS } from './src/items.js';
 import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
-import { BOSS_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
+import { EVENT_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
+import { createEventManager } from './src/event-manager.js';
+import { renderEventStatus, showEvent, closeEvent } from './src/event-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createLeaderboard } from './src/leaderboard.js';
 import { createResultQueue } from './src/results-api.js';
@@ -58,6 +60,7 @@ const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
 let runHistory, selectedItemId;
 let pendingBoss, fight;
+let events;
 let startedAt, durationMs, raf, transition, session = 0;
 let phase = 'idle', reward, lastRewardRound, loadingController;
 let player, finishedResultId;
@@ -77,6 +80,8 @@ function cancel() {
   healthAnimation = null;
   reward = null;
   pendingBoss = fight = null;
+  events = null;
+  closeEvent();
   closeBossScreen();
   lastRewardRound = undefined;
   roundSource = null;
@@ -113,13 +118,15 @@ function showHealthLoss(previous, current) {
   ], { duration: 1200, easing: 'ease-in-out' });
 }
 function hud() {
+  renderEventStatus(state, fight?.battle.rehearsal);
   if (fight) return renderBossHud(fight, state.score, phase !== 'feedback');
   $('health-value').textContent = healthLabel();
   $('health-fill').style.width = state.health / state.maxHealth * 100 + '%';
   $('health-track').setAttribute('aria-valuemax', state.maxHealth);
   $('health-track').setAttribute('aria-valuenow', state.health);
   $('score').textContent = fmt(state.score);
-  const roundNumber = completedRounds + (phase === 'feedback' ? 0 : 1);
+  const betweenRounds = phase === 'feedback' || phase === 'event' || (phase === 'reward' && completedRounds > 0);
+  const roundNumber = completedRounds + (betweenRounds ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
   const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
   $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
@@ -172,7 +179,8 @@ async function start(selectedMode, createRoundSource) {
     roundSource = source;
     state = createRun();
     completedRounds = 0;
-    runHistory = createRunHistory(mode === ENDLESS_MODE ? BOSS_HISTORY_VERSION : undefined);
+    events = createEventManager();
+    runHistory = createRunHistory(EVENT_HISTORY_VERSION, events.seed);
     selectedItemId = undefined;
     results = mode === CLASSIC_MODE ? [] : null;
     $('round-total').textContent = results ? ' / ' + mode.rounds : '';
@@ -193,14 +201,35 @@ async function start(selectedMode, createRoundSource) {
   }
 }
 function advanceRound() {
-  const roundNumber = completedRounds + 1;
-  const plan = planRound(state, mode, roundNumber);
-  if (plan.boss) {
-    phase = 'boss-intro';
-    pendingBoss = plan.boss;
-    showBossIntro(pendingBoss, roundNumber);
-  } else if (plan.reward) openReward();
-  else nextQuestion();
+  const plan = planRound(state, mode, completedRounds + 1);
+  if (plan.reward) openReward();
+  else afterReward(plan.boss);
+}
+function afterReward(boss) {
+  const pending = events.open(state, { roundNumber: completedRounds + 1, mode });
+  if (!pending) return beginPlannedRound(boss);
+  phase = 'event';
+  const token = session;
+  $('round-view').hidden = true;
+  setAnswerEnabled(false);
+  hud();
+  showEvent(pending, result => {
+    if (token !== session || phase !== 'event') return;
+    state = result.state;
+    runHistory.recordEvent(result);
+    hud();
+  }, () => {
+    if (token !== session || phase !== 'event') return;
+    closeEvent();
+    beginPlannedRound(boss);
+  });
+}
+function beginPlannedRound(boss) {
+  if (!boss) return nextQuestion();
+  phase = 'boss-intro';
+  pendingBoss = boss;
+  renderEventStatus(state, state.events.rehearsal ?? {});
+  showBossIntro(boss, completedRounds + 1, state.events.rehearsal);
 }
 $('boss-start').addEventListener('click', () => {
   if (phase !== 'boss-intro') return;
@@ -233,7 +262,7 @@ function openReward() {
     state = updated;
     $('reward').hidden = true;
     choices.replaceChildren();
-    nextQuestion();
+    afterReward();
     showHealthLoss(previousHealth, state.health);
   });
   $('reward-title').focus();
@@ -321,11 +350,11 @@ function finishBattle() {
   }, 2500);
 }
 function settleBoss(outcome, elapsed) {
-  const { correct, loss } = fight.answer(outcome, elapsed);
+  const { correct, loss, blocked } = fight.answer(outcome, elapsed);
   if (outcome !== 'skip') playFeedback(correct);
   if (fight.battle.status !== 'ready') return finishBattle();
   hud();
-  const detail = (correct ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
+  const detail = blocked ? 'Репетиция защитила от ошибки' : (correct ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
   showFeedback(correct ? 'good' : 'bad', outcome, [detail]);
   afterFeedback(nextQuestion);
 }
@@ -340,6 +369,7 @@ function settle(correct, elapsed, skipped = false) {
   paintTime(Math.max(0, durationMs - elapsed));
   if (fight) return settleBoss(answer, elapsed);
   const previousHealth = state.health;
+  const contract = state.events.contract;
   const result = resolveRound(state, !skipped && correct, elapsed, durationMs, {
     roundNumber: completedRounds + 1, mode, outcome: answer
   });
@@ -361,6 +391,13 @@ function settle(correct, elapsed, skipped = false) {
   const healthChange = state.health - previousHealth;
   const details = [];
   if (valid) details.push('+' + fmt(earned) + ' очков');
+  if (contract && !state.events.contract) {
+    const notice = document.createElement('strong');
+    notice.className = valid ? 'feedback-health-gain' : 'feedback-health-loss';
+    notice.textContent = valid ? 'Контракт выполнен! +' + fmt(contract.reward) + ' очков'
+      : 'Контракт провален (штраф ' + contract.penalty + ' HP)';
+    details.push(notice);
+  }
   if (healthChange !== 0) {
     const health = document.createElement('strong');
     health.className = healthChange > 0 ? 'feedback-health-gain' : 'feedback-health-loss';

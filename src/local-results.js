@@ -16,7 +16,7 @@ function readResults() {
   return entries;
 }
 
-export function saveLocalResult({ roundHistory, ...result }) {
+export function saveLocalResult({ roundHistory, eventHistory, eventSeed, ...result }) {
   const results = readResults();
   if (results.some(entry => entry?.id === result.id)) return;
   results.push({ ...result, createdAt: new Date().toISOString() });

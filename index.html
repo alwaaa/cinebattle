@@ -11,6 +11,7 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400..900;1,900&amp;display=swap" />
         <link rel="stylesheet" href="styles.css" />
         <link rel="stylesheet" href="src/boss.css" />
+        <link rel="stylesheet" href="src/events.css" />
         <link rel="stylesheet" href="src/leaderboard.css" />
         <link rel="stylesheet" href="src/spotlights.css" />
         <script type="module" src="game.js"></script>
@@ -129,6 +130,7 @@
                         <h2>Предметы</h2>
                         <p>Первый предмет выбираешь перед первым кадром. Дальше каждые два раунда выбираешь один из трёх случайных предметов. В бою с боссом предметы не действуют. За победу вместо предмета получишь очки и восстановишь часть недостающего здоровья.</p>
                         <p>Предметы могут усилить множитель очков, добавить время, восстановить здоровье или защитить от ошибки. Некоторые дают бонус ценой времени или здоровья.</p>
+                        <p>После каждого седьмого раунда тебя ждёт случайное событие. Выбери действие или пропусти событие. Таймер на время выбора остановлен.</p>
                     </section>
                 </div>
                 <button class="primary" id="rules-home">На главную</button>
@@ -208,6 +210,7 @@
                         <div class="metric-value" id="multiplier">×1</div>
                     </div>
                 </div>
+                <div id="event-status" role="status" hidden></div>
                 <section
                     id="inventory"
                     class="inventory"
@@ -226,6 +229,14 @@
                 >
                     <h1 id="reward-title" tabindex="-1">Выберите предмет</h1>
                     <div id="reward-choices" class="reward-choices"></div>
+                </section>
+                <section id="random-event" class="reward" aria-labelledby="event-name" hidden>
+                    <p class="event-kicker">Случайное событие</p>
+                    <div id="event-icon" aria-hidden="true"></div>
+                    <h1 id="event-name" tabindex="-1"></h1>
+                    <p id="event-story"></p>
+                    <p id="event-stats"></p>
+                    <div id="event-content"></div>
                 </section>
                 <div id="frame-wait" class="frame-wait" hidden>
                     <p id="frame-status" role="status"></p>

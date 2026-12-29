@@ -65,7 +65,16 @@ export const ITEMS = Object.freeze([
   item('word_of_mouth', '📢', 'Сарафанное радио', '+0,15 к множителю за каждый вид предмета в инвентаре, включая само радио, максимум +1,5. Уникальное.',
     { distinctItemScoreHundredths: 15, distinctItemScoreLimitHundredths: 150, unique: true }),
   item('perfect_script', '📜', 'Идеальный сценарий', '+4 секунды за каждый экземпляр, если в начале раунда здоровье полное.',
-    { fullHealthTimeAddMs: 4000 })
+    { fullHealthTimeAddMs: 4000 }),
+  item('combo_pack', Object.freeze(['🍿', '🥤']), 'Комбо-набор',
+    'Восстанавливает 5 HP за каждый вид предмета в инвентаре. Максимум 40 HP.',
+    { healPerItemType: 5, healLimit: 40, instant: true }),
+  item('rewind', Object.freeze(['🎞️', '⏪']), 'Перемотка',
+    'После ошибки, пропуска или тайм-аута следующий правильный ответ восстанавливает 10 HP и тратит один заряд. У каждой копии 3 заряда.',
+    { mistakeRecoveryHeal: 10, chargesPerPickup: 3 }),
+  item('stunt_medkit', Object.freeze(['🧰', '🎬', '✚']), 'Аптечка каскадёра',
+    'Мгновенно восстанавливает 25% недостающего здоровья.',
+    { missingHealthHealFraction: 0.25, instant: true })
 ]);
 
 export function eligibleItems(health, maxHealth, context = {}) {

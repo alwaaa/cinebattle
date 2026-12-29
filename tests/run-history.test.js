@@ -115,6 +115,22 @@ test('a finished run keeps the starter, spent charges and repeated instant rewar
   assert.deepEqual(createRunHistory().result().items, []);
 });
 
+test('classic replay accepts full-HP healing rewards and retains repeated rewind and medkit pickups', () => {
+  const rounds = [
+    ['correct', 500, 'combo_pack'], ['mistake', 500],
+    ['correct', 500, 'rewind'], ['mistake', 500],
+    ['correct', 500, 'stunt_medkit'], ['mistake', 500],
+    ['correct', 500, 'rewind'], ['mistake', 500],
+    ['correct', 500, 'stunt_medkit'], ['correct', 500]
+  ];
+  const history = createRunHistory();
+  for (const round of rounds) history.record(...round);
+  const result = play(CLASSIC_MODE, rounds);
+  assert.equal(result.health, 73);
+  const stored = validateResult({ ...result, ...history.result() });
+  assert.deepEqual(stored.items, ['combo_pack', 'rewind', 'stunt_medkit', 'rewind', 'stunt_medkit']);
+});
+
 test('endless item history survives the replay limit and keeps the score submittable beyond its own limit', () => {
   const history = createRunHistory();
   for (let round = 0; round < MAX_RESULT_ITEMS * ENDLESS_MODE.rewardEvery; round++) {

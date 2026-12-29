@@ -566,6 +566,20 @@ input::placeholder { color: var(--muted); }
   font-size: 19px;
   line-height: 1;
 }
+.item-icon-parts {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  font-size: .73em;
+}
+.item-icon-parts > :nth-child(2) { margin-left: -.18em; font-size: .8em; }
+.item-icon-parts > :nth-child(3) {
+  position: absolute;
+  left: .77em;
+  bottom: .64em;
+  color: #fff;
+  font: bold .43em/1 system-ui, sans-serif;
+}
 .item-card .item-icon {
   width: clamp(66px, 8vw, 96px);
   aspect-ratio: 1;

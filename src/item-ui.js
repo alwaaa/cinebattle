@@ -9,7 +9,13 @@ function label(tag, text, className) {
 }
 
 export function itemIcon(item) {
-  const node = label('span', item.icon, 'item-icon');
+  const composite = Array.isArray(item.icon);
+  const node = label('span', composite ? '' : item.icon, 'item-icon');
+  if (composite) {
+    const parts = label('span', '', 'item-icon-parts');
+    parts.append(...item.icon.map(emoji => label('span', emoji)));
+    node.append(parts);
+  }
   node.setAttribute('aria-hidden', 'true');
   return node;
 }
@@ -35,13 +41,22 @@ const rewardEffects = {
   hero_return: ['+100% очков', 'После неудачного раунда'],
   blood_contract: ['+100% очков', '−7 HP за каждый верный ответ'],
   big_popcorn: ['+50 HP', '−0,25 к базовому множителю до конца забега, минимум ×0,5'],
+  combo_pack: ['+5 HP за каждый вид предмета в инвентаре', 'Максимум 40 HP'],
+  rewind: ['+10 HP за следующий верный ответ', 'После ошибки, пропуска или тайм-аута'],
+  stunt_medkit: ['Восстанавливает 25% недостающего здоровья'],
 };
 
+function itemCharges(effects) {
+  return effects.chargesPerPickup || effects.shield || effects.lethalGuard || effects.skipGuard || effects.streakGuard;
+}
+
 function itemStatuses({ effects }) {
-  const charged = effects.shield || effects.lethalGuard || effects.skipGuard || effects.streakGuard;
+  const charges = itemCharges(effects);
   const statuses = effects.instant
     ? [['Сразу', 'Применяется при получении.']]
-    : charged
+    : charges > 1
+      ? [[`${charges} заряда`, 'Заряды расходуются по одному при срабатывании эффекта. После последнего заряда копия исчезает.']]
+    : charges
       ? [['1 заряд', 'Один экземпляр даёт один заряд. Заряд расходуется при срабатывании эффекта.']]
       : [['На весь забег', 'Действует до конца забега.']];
   if (effects.unique) statuses.push(['Уникальный', 'Можно взять только один раз за забег. После получения больше не появляется при выборе предметов.']);
@@ -183,8 +198,7 @@ export function renderInventory(section, inventory, mods) {
     items.replaceChildren(...entries.map(({ item, count }) => {
       const slot = label('div', '', 'inventory-slot');
       const button = label('button', '', 'inventory-button');
-      const { shield, lethalGuard, skipGuard, streakGuard } = item.effects;
-      const hasCharges = shield || lethalGuard || skipGuard || streakGuard;
+      const hasCharges = itemCharges(item.effects);
       const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
       const effect = label('span', item.description);
       effect.id = `inventory-effect-${item.id}`;

@@ -5,6 +5,8 @@ import { ITEMS, eligibleItems } from '../src/items.js';
 import { acquireItem, scoreModifiers } from '../src/inventory.js';
 import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
+import { createBossBattle } from '../src/boss-battle.js';
+import { DAVEL } from '../src/boss-config.js';
 
 const run = (health = 100) => ({ ...createRun(), health });
 const take = (state, ...ids) => ids.reduce((current, id) =>
@@ -261,4 +263,159 @@ test('new inventory progress, penalties, charges and conditional timers never ca
   assert.equal(duration(fresh), 15000);
   assert.equal(answer(fresh).earned, 5000);
   assert.equal(skipRound(fresh).health, 80);
+});
+
+test('combo pack heals for distinct held types up to 40 HP and never occupies an inventory slot', () => {
+  const stocked = take(run(30), 'golden_ticket', 'golden_ticket', 'editing_scissors', 'editing_scissors');
+  const healed = take(stocked, 'combo_pack');
+  assert.equal(healed.health, 40);
+  assert.deepEqual(healed.inventory.counts, stocked.inventory.counts);
+  const spent = skipRound(skipRound(healed));
+  assert.equal(take(spent, 'combo_pack').health, 45);
+  const manyTypes = take(run(10), 'golden_ticket', 'editing_scissors', 'directors_cut', 'premiere', 'large_cola',
+    'full_house', 'stunt_double', 'energy_drink', 'post_credits');
+  assert.equal(take(manyTypes, 'combo_pack').health, 50);
+  const vip = take(run(98), 'vip_ticket');
+  assert.equal(take(vip, 'combo_pack').health, 110);
+  const withPack = { ...stocked, inventory: { ...stocked.inventory, counts: { ...stocked.inventory.counts, combo_pack: 2 } } };
+  assert.equal(take(withPack, 'combo_pack').health, 40);
+});
+
+test('stunt medkit heals a quarter of the missing HP rounded up, using the current maximum', () => {
+  for (const [before, after] of [[10, 33], [20, 40], [50, 63], [80, 85], [81, 86], [99, 100]]) {
+    const state = take(run(before), 'stunt_medkit');
+    assert.equal(state.health, after);
+    assert.deepEqual(state.inventory.counts, {});
+  }
+  const vip = take(run(51), 'vip_ticket');
+  assert.equal(take(vip, 'stunt_medkit').health, 74);
+  const pass = take(run(81), 'vip_ticket', 'season_pass');
+  assert.equal(take(pass, 'stunt_medkit').health, 101);
+});
+
+test('all three healing rewards can appear at full HP, with an empty inventory and after pickup', t => {
+  let draws = [];
+  t.mock.method(Math, 'random', () => draws.shift() ?? 0.999);
+  function offer(state, id) {
+    const pool = eligible(state);
+    const index = pool.indexOf(id);
+    draws = index > 0 ? [...Array(pool.length - 1 - index).fill(0.999), 0] : [];
+    const ids = rewardChoices(state).map(item => item.id);
+    assert.equal(new Set(ids).size, 3);
+    return ids;
+  }
+  for (const id of ['combo_pack', 'stunt_medkit', 'rewind']) {
+    for (const state of [run(), run(40), take(run(), 'vip_ticket')]) {
+      assert.ok(offer(state, id).includes(id));
+    }
+    let state = take(run(20), 'golden_ticket');
+    for (let i = 0; i < 4; i++) {
+      assert.ok(offer(state, id).includes(id));
+      state = take(state, id);
+    }
+    assert.ok(offer(state, id).includes(id));
+  }
+  const full = take(run(), 'vip_ticket');
+  for (const id of ['combo_pack', 'stunt_medkit']) {
+    const picked = take(full, id);
+    assert.equal(picked.health, 110);
+    assert.deepEqual(picked.inventory.counts, { vip_ticket: 1 });
+  }
+  const empty = skipRound(take(run(50), 'editing_scissors'));
+  assert.ok(offer(empty, 'combo_pack').includes('combo_pack'));
+  assert.equal(take(empty, 'combo_pack').health, 50);
+  assert.deepEqual(take(empty, 'combo_pack').inventory.counts, {});
+});
+
+test('three rewinds spend nine charges one at a time and disappear when exhausted', () => {
+  let state = take(run(), 'vip_ticket', 'vip_ticket', 'rewind', 'rewind', 'rewind');
+  for (let charges = 9; charges > 0; charges--) {
+    assert.equal(state.inventory.counts.rewind, charges);
+    const primed = mistake(state);
+    assert.equal(primed.inventory.counts.rewind, charges);
+    const healed = answer(primed);
+    assert.equal(healed.health, primed.health + 10);
+    assert.equal(healed.inventory.counts.rewind, charges > 1 ? charges - 1 : undefined);
+    state = answer(healed);
+    assert.equal(state.health, healed.health);
+    assert.equal(state.inventory.counts.rewind, healed.inventory.counts.rewind);
+  }
+  const damaged = mistake(state);
+  assert.equal(answer(damaged).health, damaged.health);
+  const restocked = take(damaged, 'rewind');
+  assert.equal(restocked.inventory.counts.rewind, 3);
+  assert.equal(answer(restocked).health, damaged.health);
+  const rearmed = take(mistake(take(restocked, 'stunt_medkit')), 'rewind');
+  assert.equal(rearmed.inventory.counts.rewind, 6);
+  assert.equal(answer(rearmed).health, rearmed.health + 10);
+  assert.equal(answer(rearmed).inventory.counts.rewind, 5);
+});
+
+test('rewind triggers once after each kind of failure and resets on the next correct answer in both modes', () => {
+  for (const mode of [CLASSIC_MODE, ENDLESS_MODE]) {
+    const correct = state => resolveRound(state, true, 500, undefined, { mode });
+    const state = take(run(80), 'rewind');
+    const failures = [
+      state => resolveRound(state, false, 500, undefined, { mode }),
+      state => skipRound(state, { mode }),
+      state => resolveRound(state, true, 15000, undefined, { mode })
+    ];
+    assert.equal(correct(state).health, 80);
+    for (const fail of failures) {
+      const failed = fail(state);
+      assert.equal(correct(failed).health, 70);
+      assert.equal(correct(failed).inventory.counts.rewind, 2);
+      assert.equal(correct(correct(failed)).health, 70);
+    }
+    const repeated = failures.reduce((current, fail) => fail(current), state);
+    assert.equal(correct(repeated).health, 30);
+    assert.equal(correct(repeated).inventory.counts.rewind, 2);
+    assert.equal(correct(take(failures[0](run(80)), 'rewind')).health, 60);
+    const fresh = createRun();
+    assert.ok(eligible(fresh).includes('rewind'));
+    assert.equal(correct(take({ ...fresh, health: 50 }, 'rewind')).health, 50);
+  }
+});
+
+test('rewind respects protections, stacks with other healing, and clears even at maximum HP', () => {
+  const state = take(run(70), 'rewind', 'editing_scissors', 'second_take');
+  const skipped = skipRound(state);
+  assert.equal(answer(skipped).health, 70);
+  assert.equal(answer(skipped).inventory.counts.rewind, 3);
+  const shielded = mistake(skipped);
+  assert.equal(answer(shielded).health, 70);
+  assert.equal(answer(shielded).inventory.counts.rewind, 3);
+  const damaged = mistake(take(shielded, 'stand_in'));
+  assert.equal(damaged.damageFeedback.streakGuardId, 'stand_in');
+  assert.equal(answer(damaged).health, 60);
+  const protectedAgain = mistake(take(damaged, 'second_take'));
+  assert.equal(answer(protectedAgain).health, 60);
+
+  const guarded = mistake(take(run(6), 'rewind', 'stunt_double'));
+  assert.equal(answer(take(guarded, 'energy_drink', 'blood_contract')).health, 8);
+  const vip = mistake(take(run(), 'rewind', 'vip_ticket'));
+  const nearlyFull = take(vip, 'stunt_medkit', 'stunt_medkit', 'stunt_medkit');
+  assert.equal(nearlyFull.health, 102);
+  assert.equal(answer(nearlyFull).health, 110);
+  const full = take(nearlyFull, 'combo_pack');
+  assert.equal(full.health, 110);
+  const triggered = answer(full);
+  assert.equal(triggered.inventory.counts.rewind, 2);
+  assert.equal(answer({ ...triggered, health: 100 }).health, 100);
+});
+
+test('boss fights preserve pending rewind healing without triggering it on boss answers', () => {
+  const stocked = take(run(80), 'rewind');
+  for (const state of [stocked, mistake(stocked)]) {
+    const fight = createBossBattle(DAVEL, 20, state);
+    for (const outcome of ['mistake', 'correct', 'correct', 'correct', 'correct', 'correct']) {
+      assert.ok(fight.beginQuestion());
+      assert.ok(fight.answer(outcome, 500));
+    }
+    assert.equal(fight.battle.playerHp, 80);
+    const after = fight.reward.state;
+    assert.equal(after.health, state.health === 80 ? 90 : 80);
+    assert.equal(after.inventory.counts.rewind, 3);
+    assert.equal(answer(after).health, 90);
+  }
 });

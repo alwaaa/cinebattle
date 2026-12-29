@@ -14,6 +14,11 @@ export const ITEM_EVENTS = Object.freeze({
 const add = field => (result, value, count) => { result[field] += value * count; };
 const setCharges = (result, value) => { result.charges = value; };
 
+function countOtherItemTypes(state, item) {
+  return Object.entries(state.inventory.counts)
+    .filter(([id, count]) => id !== item.id && count > 0).length;
+}
+
 function previousRound({ inventory, roundNumber, state }) {
   const previous = inventory.previousRound;
   // Boss rounds pause effects that refer to the previous ordinary answer.
@@ -32,7 +37,14 @@ const events = {
     handlers: {
       maxHealthAdd: add('maxHealthAdd'),
       heal: add('heal'),
+      healPerItemType(result, value, count, { state }, item) {
+        result.heal += Math.min(value * countOtherItemTypes(state, item), item.effects.healLimit);
+      },
+      missingHealthHealFraction(result, value, count, { state }) {
+        result.heal += Math.ceil((state.maxHealth - state.health) * value);
+      },
       healthFactor: (result, value) => { result.healthFactor = value; },
+      chargesPerPickup: setCharges,
       shield: setCharges,
       lethalGuard: setCharges,
       skipGuard: setCharges,
@@ -131,7 +143,7 @@ const events = {
   },
   [ITEM_EVENTS.CORRECT]: {
     begin: ({ inventory }) => ({
-      streakBonusHundredths: inventory.streakBonusHundredths, streakHeal: 0, fastHeal: 0,
+      streakBonusHundredths: inventory.streakBonusHundredths, streakHeal: 0, heal: 0,
       damage: 0, progress: { ...inventory.progress }
     }),
     handlers: {
@@ -151,18 +163,25 @@ const events = {
           : { answers: answers + 1, bonusHundredths };
       },
       fastHeal(result, value, count, { elapsedMs }, item) {
-        if (elapsedMs < item.effects.thresholdMs) result.fastHeal += value * count;
+        if (elapsedMs < item.effects.thresholdMs) result.heal += value * count;
+      },
+      mistakeRecoveryHeal(result, value, count, { inventory }, item) {
+        if (!result.progress[item.id]?.pendingHeal) return;
+        result.heal += value;
+        result.progress[item.id] = { pendingHeal: false };
+        result.counts ??= { ...inventory.counts };
+        consumeCharge(result.counts, item.id);
       }
     },
-    finish({ streakBonusHundredths, streakHeal, fastHeal, damage, progress }, { inventory, roundNumber, elapsedMs }) {
+    finish({ streakBonusHundredths, streakHeal, heal, damage, progress, counts }, { inventory, roundNumber, elapsedMs }) {
       const healingStreak = streakHeal ? (inventory.healingStreak + 1) % 3 : 0;
       return {
         inventory: {
-          ...inventory, streakBonusHundredths, healingStreak, nextRoundTimeBonusMs: 0,
+          ...inventory, ...(counts && { counts }), streakBonusHundredths, healingStreak, nextRoundTimeBonusMs: 0,
           ...(Object.keys(progress).length && { progress }),
           previousRound: { roundNumber, elapsedMs, outcome: 'correct' }
         },
-        heal: fastHeal + (healingStreak === 0 ? streakHeal : 0),
+        heal: heal + (healingStreak === 0 ? streakHeal : 0),
         damage
       };
     }
@@ -213,9 +232,12 @@ const events = {
       },
       lethalGuard(result, value, count, context, item) {
         if (value && !result.guardId) result.guardId = item.id;
+      },
+      mistakeRecoveryHeal(result, value, count, { damageSource, outcome }, item) {
+        if (damageSource === 'mistake' && outcome) result.recoveryItemId = item.id;
       }
     },
-    finish({ damageFactor, reductionFactor, shieldId, guardId }, { inventory, state, baseDamage }) {
+    finish({ damageFactor, reductionFactor, shieldId, guardId, recoveryItemId }, { inventory, state, baseDamage }) {
       const counts = { ...inventory.counts };
       const result = {
         inventory: { ...inventory, counts },
@@ -230,6 +252,9 @@ const events = {
         result.reducedDamage = damage < Math.round(baseDamage * damageFactor) ? damage : undefined;
         if (result.protected) consumeCharge(counts, shieldId);
         if (result.survived) consumeCharge(counts, guardId);
+        if (recoveryItemId && !result.protected) {
+          result.inventory.progress = { ...inventory.progress, [recoveryItemId]: { pendingHeal: true } };
+        }
         result.health = result.protected ? state.health : result.survived ? 1 : Math.max(0, state.health - damage);
       } else if (shieldId) {
         consumeCharge(counts, shieldId);

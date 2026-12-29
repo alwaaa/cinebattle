@@ -117,6 +117,11 @@ function showHealthLoss(previous, current) {
     { opacity: 0, offset: 1 }
   ], { duration: 1200, easing: 'ease-in-out' });
 }
+function displayMetric(id, text) {
+  const metric = $(id);
+  metric.textContent = text;
+  metric.style.setProperty('--characters', text.length);
+}
 function hud() {
   renderEventStatus(state, fight?.battle.rehearsal);
   if (fight) return renderBossHud(fight, state.score, phase !== 'feedback');
@@ -124,12 +129,12 @@ function hud() {
   $('health-fill').style.width = state.health / state.maxHealth * 100 + '%';
   $('health-track').setAttribute('aria-valuemax', state.maxHealth);
   $('health-track').setAttribute('aria-valuenow', state.health);
-  $('score').textContent = fmt(state.score);
+  displayMetric('score', fmt(state.score));
   const betweenRounds = phase === 'feedback' || phase === 'event' || (phase === 'reward' && completedRounds > 0);
   const roundNumber = completedRounds + (betweenRounds ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
   const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
-  $('multiplier').textContent = '×' + fmt(modifiers.permanentScore);
+  displayMetric('multiplier', '×' + fmt(modifiers.permanentScore));
   renderInventory($('inventory'), state.inventory, modifiers);
 }
 function paintDots() {

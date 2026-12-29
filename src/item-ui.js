@@ -64,7 +64,7 @@ function itemStatuses({ effects }) {
 
 let disposeReward = () => {};
 
-export function createItemTooltip(id) {
+export function createItemTooltip(id, panel) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
   const tooltip = label('div', '', 'item-status-tooltip');
@@ -74,25 +74,55 @@ export function createItemTooltip(id) {
   document.body.append(tooltip);
   let active;
   let closeTimer;
+  const observer = panel && new ResizeObserver(position);
   function hide() {
     clearTimeout(closeTimer);
+    observer?.disconnect();
     active?.removeAttribute('aria-describedby');
     active = null;
     tooltip.hidden = true;
   }
+  function position() {
+    if (!active) return;
+    const rect = active.getBoundingClientRect();
+    if (!rect.width) return hide();
+    const viewport = panel && window.visualViewport;
+    const width = viewport?.width ?? document.documentElement.clientWidth;
+    const height = viewport?.height ?? document.documentElement.clientHeight;
+    const left = viewport?.offsetLeft ?? 0;
+    const top = viewport?.offsetTop ?? 0;
+    if (panel) {
+      tooltip.style.maxWidth = `${width - 16}px`;
+      tooltip.style.maxHeight = `${height - 16}px`;
+    }
+    const box = tooltip.getBoundingClientRect();
+    const right = left + width - box.width - 8;
+    const bottom = top + height - box.height - 8;
+    let x = rect.left + (rect.width - box.width) / 2;
+    let y = rect.bottom + 8 <= bottom ? rect.bottom + 8 : rect.top - box.height - 8;
+    // Keep adjacent slots reachable. On narrow screens use the space above/below the row.
+    const rail = panel?.getBoundingClientRect();
+    if (rail && (rect.right <= rail.left || rect.left >= rail.right ||
+        rect.bottom <= rail.top || rect.top >= rail.bottom)) return hide();
+    if (rail && (rail.right + 8 <= right || rail.left - box.width >= left + 16)) {
+      x = rail.right + 8 <= right ? rail.right + 8 : rail.left - box.width - 8;
+      y = rect.top + (rect.height - box.height) / 2;
+    }
+    tooltip.style.left = `${Math.max(left + 8, Math.min(x, right))}px`;
+    tooltip.style.top = `${Math.max(top + 8, Math.min(y, bottom))}px`;
+  }
   function show(badge, content) {
+    if (panel && badge === active) {
+      clearTimeout(closeTimer);
+      return;
+    }
     hide();
     active = badge;
     tooltip.replaceChildren(content);
     tooltip.hidden = false;
     badge.setAttribute('aria-describedby', tooltip.id);
-    const rect = badge.getBoundingClientRect();
-    const width = document.documentElement.clientWidth;
-    const height = document.documentElement.clientHeight;
-    const box = tooltip.getBoundingClientRect();
-    tooltip.style.left = `${Math.max(8, Math.min(rect.left + rect.width / 2 - box.width / 2, width - box.width - 8))}px`;
-    const top = rect.bottom + 8;
-    tooltip.style.top = `${Math.max(8, top + box.height <= height - 8 ? top : rect.top - box.height - 8)}px`;
+    observer?.observe(badge);
+    position();
   }
   const scheduleHide = () => {
     clearTimeout(closeTimer);
@@ -104,8 +134,14 @@ export function createItemTooltip(id) {
     if (!active?.contains(event.target) && !tooltip.contains(event.target)) hide();
   }, options);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, options);
-  window.addEventListener('resize', hide, options);
-  window.addEventListener('scroll', hide, { ...options, capture: true });
+  window.addEventListener('resize', panel ? position : hide, options);
+  if (panel) window.visualViewport?.addEventListener('resize', position, options);
+  window.addEventListener('scroll', event => {
+    if (event.target === tooltip) return;
+    // The browser may finish scrolling a newly focused or hovered slot into view.
+    if (panel && active?.matches(':focus-visible, :hover')) position();
+    else hide();
+  }, { ...options, capture: true });
   function dispose() {
     hide();
     controller.abort();
@@ -115,11 +151,15 @@ export function createItemTooltip(id) {
 }
 
 // A sign alone doesn't tell us whether a change in damage helps the player.
-function effectTone(id, value, followingText) {
+function effectTone(id, value, followingText, before) {
   if (followingText.startsWith(' урона')) return value.startsWith('−') ? 'benefit' : 'penalty';
   if (value.startsWith('×')) return Number(value.slice(1).replace(',', '.')) < 1 ? 'penalty' : 'benefit';
   if (/^[−-]/.test(value)) return 'penalty';
   if (value.startsWith('+')) return 'benefit';
+  if (/(теряешь|на|стоит|теряет) $/.test(before) &&
+      ['devils_deal', 'burning_ticket', 'race_against_time', 'blood_contract', 'big_popcorn'].includes(id)) return 'penalty';
+  if (id === 'low_budget') return before.endsWith('очки на ') ? 'penalty' : 'benefit';
+  if (/восстанавливает $/i.test(before) || id === 'perfect_take' || id === 'large_cola') return 'benefit';
   if (['season_pass', 'stunt_double', 'stunt_medkit', 'combo_pack'].includes(id)) return 'benefit';
 }
 
@@ -129,7 +169,7 @@ function effectLine(text, className, ticketId) {
   const parts = text.split(pattern);
   parts.forEach((part, index) => {
     if (index % 2) {
-      const tone = ticketId && effectTone(ticketId, part, parts[index + 1]);
+      const tone = ticketId && effectTone(ticketId, part, parts[index + 1], parts[index - 1]);
       line.append(label('b', part, tone));
     } else {
       line.append(part);
@@ -217,7 +257,11 @@ export function createItemCatalogPage(items) {
   return list;
 }
 
+let inventoryTooltip;
+
 export function renderInventory(section, inventory, mods) {
+  inventoryTooltip ??= createItemTooltip('inventory-tooltip', section);
+  inventoryTooltip.hide();
   const entries = inventoryEntries(inventory);
   section.hidden = entries.length === 0 && !inventory.baseScorePenaltyHundredths;
   const items = section.querySelector('.inventory-items');
@@ -225,15 +269,12 @@ export function renderInventory(section, inventory, mods) {
   if (items.dataset.contents !== contents) {
     items.dataset.contents = contents;
     items.replaceChildren(...entries.map(({ item, count }) => {
-      const slot = label('div', '', 'inventory-slot');
       const button = label('button', '', 'inventory-button');
+      button.dataset.theme = getItemTheme(item);
       const hasCharges = itemCharges(item.effects);
       const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
-      const effect = label('span', item.description);
-      effect.id = `inventory-effect-${item.id}`;
       button.type = 'button';
       button.setAttribute('aria-label', `${item.name}. ${countLabel}`);
-      button.setAttribute('aria-describedby', effect.id);
       button.append(itemIcon(item));
       if (count > 1 || hasCharges) {
         const badge = label('span', '×' + count, 'inventory-count');
@@ -242,20 +283,25 @@ export function renderInventory(section, inventory, mods) {
       }
 
       const description = label('div', '', 'inventory-description');
-      description.append(label('strong', item.name), effect);
-      slot.append(button, description);
-
-      const showDescription = () => slot.removeAttribute('data-dismissed');
-      slot.addEventListener('pointerenter', showDescription);
-      button.addEventListener('focus', showDescription);
-      button.addEventListener('click', () => {
-        button.focus({ preventScroll: true });
-        showDescription();
+      description.dataset.theme = button.dataset.theme;
+      description.append(label('strong', item.name), effectLine(item.description, '', item.id));
+      if (count > 1 || hasCharges) description.append(label('small', countLabel));
+      const show = () => inventoryTooltip.show(button, description);
+      // Replacing or scrolling the grid can fire pointerenter under a stationary cursor.
+      let hovered = false;
+      button.addEventListener('pointermove', event => {
+        if (event.pointerType === 'touch' || hovered) return;
+        hovered = true;
+        show();
       });
-      button.addEventListener('keydown', event => {
-        if (event.key === 'Escape') slot.setAttribute('data-dismissed', '');
+      button.addEventListener('pointerleave', event => {
+        hovered = false;
+        if (event.pointerType !== 'touch') inventoryTooltip.scheduleHide();
       });
-      return slot;
+      button.addEventListener('focus', show);
+      button.addEventListener('blur', inventoryTooltip.hide);
+      button.addEventListener('click', show);
+      return button;
     }));
   }
 

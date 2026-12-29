@@ -71,9 +71,6 @@
 .fighter .track { width: 100%; margin-top: 3px; height: 10px; }
 .fighter .fill { transition: width 350ms ease-out; background: linear-gradient(90deg, var(--dim), var(--bar)); }
 .rival .track { transform: scaleX(-1); }
-#boss-hud:not([hidden]) ~ #round-view .frame {
-  min-height: min(56.25cqw, 54svh, max(128px, calc(100svh - 365px)));
-}
 @media (max-width: 640px) {
   .boss-card { font-size: 14px; padding: 20px 12px; }
   .boss-stats { font-size: 11px; margin-block: 16px; }

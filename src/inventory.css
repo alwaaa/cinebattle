@@ -1,0 +1,184 @@
+/* In a round the ticket hangs outside the stage, independent of the number of items. */
+@media (min-width: 900px) {
+  #game:has(#round-view:not([hidden])) .inventory {
+    position: absolute;
+    top: calc(var(--hud-height) + var(--panel-gap));
+    right: calc(100% + 1.45vw);
+    width: var(--rail);
+    max-height: calc(100% - var(--hud-height) - var(--panel-gap));
+  }
+  #game:has(#round-view:not([hidden])) .inventory:not(:has(.inventory-button:nth-child(3), .inventory-bonuses:not(:empty))) {
+    width: clamp(162px, 12vw, 194px);
+  }
+  /* Preserve the existing two columns for rewards and events. */
+  #game:has(#round-view[hidden]):has(.inventory:not([hidden])) {
+    --inventory-space: 224px;
+    display: grid;
+    grid-template-columns: var(--inventory-space) min(var(--game-width), calc(100% - var(--inventory-space)));
+    align-self: center;
+    width: min(calc(100vw - 64px), calc(var(--game-width) + 2 * var(--inventory-space)));
+    max-width: none;
+    margin-inline: 0;
+    & > :not(.inventory) { grid-column: 2; min-width: 0; }
+    & .inventory {
+      grid-area: 1 / 1 / span 2;
+      align-self: start;
+      margin-right: 16px;
+    }
+    &:has(#event-status:not([hidden])) .inventory { grid-row: 1 / span 3; }
+  }
+}
+
+.inventory {
+  --cut: 52px;
+  --notch: 10px;
+  --light: 50% 5%;
+  --slot: 46px;
+  display: flex;
+  flex-direction: column;
+  max-height: 75dvh;
+  border-radius: 16px;
+  box-shadow: 0 0 16px var(--glow);
+  z-index: 2;
+}
+.inventory h2 {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  position: relative;
+  height: var(--cut);
+  margin: 0;
+  color: #fff5fa;
+  font-size: clamp(16px, 1.16vw, 20px);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.inventory h2 .icon {
+  width: 1.55em;
+  color: #ff65a5;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 0 5px #ff155d);
+}
+.inventory h2::after {
+  content: "";
+  position: absolute;
+  bottom: -1.5px;
+  inset-inline: calc(var(--notch) + 4px);
+  height: 3px;
+  background: radial-gradient(circle, #ff619cc7 1.35px, transparent 1.7px) center / 9px 3px repeat-x;
+}
+.inventory-scroll {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #dc457e #280817;
+  scrollbar-width: thin;
+  margin: 6px 4px;
+  padding: 9px 6px;
+}
+.inventory-items {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, var(--slot)));
+  justify-content: center;
+}
+.inventory-items:empty, .inventory-bonuses:empty { display: none; }
+@media (min-width: 900px) {
+  .inventory-items:has(> :nth-child(9)) { --slot: 42px; }
+  .inventory-items:has(> :nth-child(17)) { --slot: 40px; }
+  .inventory-items:has(> :nth-child(25)) { --slot: 38px; }
+  .inventory-items:has(> :only-child) { grid-template-columns: var(--slot); }
+  .inventory-items:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, var(--slot)); }
+  .inventory-items:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, var(--slot)); }
+}
+
+.inventory-button {
+  --neon: #e185ff;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--neon) 58%, #461830);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--neon) 15%, #170917), #110712);
+  box-shadow: inset 0 0 8px #f7a2dc0d;
+  transition: box-shadow var(--speed), border-color var(--speed);
+}
+.inventory-button:is(:hover, :focus-visible, [aria-describedby]) {
+  border-color: var(--neon);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--neon) 42%, transparent);
+}
+.inventory-button .item-icon { font-size: calc(var(--slot) * .55); transition: transform var(--speed); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .inventory-button:hover .item-icon { transform: scale(1.09); }
+}
+.inventory-count {
+  position: absolute;
+  inset: auto -2px -2px auto;
+  padding: 1px 3px;
+  border-radius: 5px;
+  background: #100717;
+  border: 1px solid #954164;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.inventory-bonuses {
+  margin: 10px 0 0;
+  color: #ffd1e1;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.inventory-items:empty + .inventory-bonuses { margin: 0; }
+#inventory-tooltip {
+  width: 328px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #120916;
+  box-shadow: 0 8px 26px #000b, 0 0 18px #ff256b38;
+  animation: game-in var(--speed) ease-out;
+}
+.inventory-description {
+  --neon: #e185ff;
+  padding: 15px 17px;
+  border: 1px solid var(--neon);
+  border-radius: inherit;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--neon) 9%, transparent), transparent);
+  color: #fff5fa;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.inventory-description strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 18px;
+  font-weight: 820;
+  color: color-mix(in srgb, var(--neon) 74%, white);
+}
+.inventory-description small { display: block; margin-top: 6px; color: #efcde4; font-weight: 700; }
+@media (max-width: 899px) {
+  .inventory { --cut: 36px; --notch: 7px; flex: none; margin-top: 10px; }
+  .inventory h2 { font-size: 15px; }
+  .inventory-scroll {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    overflow: auto hidden;
+    margin: 4px 8px;
+    padding: 6px 4px;
+  }
+  .inventory .inventory-items { display: flex; --slot: 44px; margin-inline: auto; gap: 8px; }
+  .inventory-button { flex: 0 0 var(--slot); width: var(--slot); }
+  .inventory-bonuses { margin: 0 auto; flex: none; max-width: none; white-space: nowrap; }
+}

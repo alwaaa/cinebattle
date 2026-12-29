@@ -12,11 +12,11 @@
   gap: 0 clamp(16px, 2.6cqi, 28px);
 }
 
-.item-ticket[data-theme="healing"] { --neon: #00e5b0; }
-.item-ticket[data-theme="defense"] { --neon: #b65cff; }
-.item-ticket[data-theme="risk"] { --neon: #ff3478; }
-.item-ticket[data-theme="score"] { --neon: #ffbd38; }
-.item-ticket[data-theme="time"] { --neon: #38cfff; }
+:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="healing"] { --neon: #00e5b0; }
+:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="defense"] { --neon: #b65cff; }
+:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="risk"] { --neon: #ff3478; }
+:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="score"] { --neon: #ffbd38; }
+:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="time"] { --neon: #38cfff; }
 .item-ticket {
   --neon: #b489e9;
   --edge: color-mix(in srgb, var(--neon) 84%, white);
@@ -76,8 +76,8 @@
 }
 
 /* Cut the ticket surface only, keeping the glow and reflection outside the mask. */
-.ticket-surface {
-  --rim: var(--edge) var(--notch), var(--edge) calc(var(--notch) + 1px), transparent calc(var(--notch) + 2px);
+.ticket-surface, .game-ticket::before {
+  --rim: var(--edge) var(--notch), var(--edge) calc(var(--notch) + var(--rim-width, 1px)), transparent calc(var(--notch) + var(--rim-width, 1px) + 1px);
   --hole: transparent calc(var(--notch) - 1px), black var(--notch);
   position: absolute;
   inset: 0;
@@ -88,7 +88,7 @@
     radial-gradient(circle at left var(--cut), var(--rim)),
     radial-gradient(circle at right var(--cut), var(--rim)),
     radial-gradient(ellipse 66% 38% at var(--light), var(--glow), transparent),
-    linear-gradient(160deg, #100c19f5, #090911ee 60%, #110a17f5);
+    var(--ticket-fill, linear-gradient(160deg, #100c19f5, #090911ee 60%, #110a17f5));
   background-origin: border-box;
   box-shadow: inset 0 0 6px var(--glow), inset 0 0 32px var(--tint);
   mask: radial-gradient(circle at left var(--cut), var(--hole)), radial-gradient(circle at right var(--cut), var(--hole));
@@ -156,8 +156,8 @@
   text-wrap: pretty;
 }
 .item-ticket :is(.item-condition, .item-cost) { color: #f3edf7; }
-.item-ticket .benefit { color: #42f6a0; }
-.item-ticket .penalty { color: #ff597a; }
+:is(.item-ticket, .inventory-description) .benefit { color: #42f6a0; }
+:is(.item-ticket, .inventory-description) .penalty { color: #ff597a; }
 .ticket-stub {
   display: flex;
   justify-content: space-between;

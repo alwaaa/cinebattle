@@ -55,7 +55,6 @@ const fmt = new Intl.NumberFormat('ru-RU').format;
 const timeLabel = $('time');
 const timeFill = $('time-fill');
 const timeTrack = $('time-track');
-const answerHint = 'Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.';
 const preparationTimeoutMs = 30000;
 let mode, state, roundSource, currentRound, completedRounds, results;
 let runHistory, selectedItemId;
@@ -188,7 +187,7 @@ async function start(selectedMode, createRoundSource) {
     $('dots').replaceChildren();
     screen('game');
     delete $('load-status').dataset.state;
-    $('load-status').textContent = answerHint;
+    $('load-status').textContent = '';
     advanceRound();
   } catch (error) {
     if (token !== session) return;
@@ -539,12 +538,12 @@ const itemPages = Array.from({ length: Math.ceil(ITEMS.length / itemsPerPage) },
   const firstItem = index * itemsPerPage;
   return createItemCatalogPage(ITEMS.slice(firstItem, firstItem + itemsPerPage));
 });
-itemCatalogPages.style.setProperty('--items-per-page', itemsPerPage);
 itemCatalogPages.append(...itemPages);
 $('item-catalog-pagination').hidden = itemPages.length <= 1;
 let itemPage = 1;
 function showItemPage(page) {
   itemPage = page;
+  itemCatalogPages.scrollTop = 0;
   itemPages.forEach((list, index) => { list.inert = index !== page - 1; });
   $('items-page').textContent = `Страница ${page} из ${itemPages.length}`;
   $('items-previous').disabled = page <= 1;
@@ -588,7 +587,7 @@ function goHome() {
   cancel();
   state = null;
   delete $('load-status').dataset.state;
-  $('load-status').textContent = answerHint;
+  $('load-status').textContent = '';
   screen('start');
   $('play').focus();
 }

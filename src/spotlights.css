@@ -1,12 +1,8 @@
-body:has(> .spotlights:not([hidden])) {
-  isolation: isolate;
-}
-
 .spotlights {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: -1;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  mask-image: radial-gradient(ellipse 42% 54% at 50% 49%, #0001 12%, #000 92%);
 }

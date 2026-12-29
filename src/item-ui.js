@@ -174,13 +174,16 @@ export function createItemCatalogPage(items) {
     const card = label('li', '', 'item-catalog-card');
     const heading = label('div', '', 'item-catalog-heading');
     heading.append(itemIcon(item), label('h2', item.name));
-    const details = label('div', '', 'item-catalog-details');
+    const details = label('details', '', 'item-catalog-details');
+    const summary = label('summary', '');
+    details.append(summary);
     for (const [status, explanation] of itemStatuses(item)) {
-      const detail = label('p', '', 'item-catalog-detail');
-      detail.append(label('strong', status), label('span', explanation));
-      details.append(detail);
+      summary.append(label('strong', status));
+      details.append(label('p', explanation));
     }
-    card.append(heading, label('p', item.description), details);
+    const effect = label('p', '', 'item-catalog-effect');
+    effect.append(effectLine(item.description));
+    card.append(heading, effect, details);
     return card;
   }));
   return list;

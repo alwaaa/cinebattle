@@ -1,13 +1,13 @@
 const settings = {
-  brightness: 0.96,
-  beamSpread: 0.96,
+  brightness: 1,
+  beamSpread: 0.50,
   compactBeamSpread: 0.48,
   beamOpening: 0.04,
   maxTurnSpeed: 1.45,
-  minAngle: 0.17,
+  minAngle: 0.56,
   maxAngle: 1.31,
-  idleAngle: 0.64,
-  pivotInset: 0.24,
+  idleAngle: 0.84,
+  pivotInset: 0.12,
   turn: { frequency: 8.5, damping: 0.73 }, // Radians per second and damping ratio.
   sway: {
     amplitude: 3 * Math.PI / 180,
@@ -21,19 +21,17 @@ const settings = {
   pulse: { depth: 0.07, periods: [5.4, 6.7], phases: [0.9, 3.1] },
   reflection: { opacity: 0.23, color: [210, 169, 197], travel: 0.24 },
   doors: { frequency: 11, damping: 0.6, gain: 3, maxFlex: 0.36 },
-  dustCount: 24,
-  dustOpacity: 0.32,
+  dustCount: 52,
+  dustOpacity: 0.52,
   colors: [
-    { near: [255, 190, 168], far: [223, 104, 173] },
-    { near: [255, 180, 181], far: [165, 104, 228] },
+    { near: [255, 103, 180], far: [216, 58, 155] },
+    { near: [255, 137, 186], far: [219, 64, 170] },
   ],
 };
 
 const canvas = document.querySelector('.spotlights');
 const context = canvas.getContext('2d');
 const home = document.getElementById('start');
-const header = document.querySelector('.top');
-const layoutElements = [header, home];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(any-pointer: fine)');
 const forcedColors = matchMedia('(forced-colors: active)');
@@ -78,7 +76,7 @@ function beamTexture({ near, far }) {
       for (let channel = 0; channel < 3; channel++) {
         pixels.data[index + channel] = near[channel] + (far[channel] - near[channel]) * tint;
       }
-      pixels.data[index + 3] = 255 * falloff * (0.52 * core + 0.25 * haze);
+      pixels.data[index + 3] = 255 * falloff * (0.64 * core + 0.26 * haze);
     }
   }
   texture.putImageData(pixels, 0, 0);
@@ -182,6 +180,9 @@ function headTextures(sprite) {
 }
 
 function makeLights() {
+  const samples = crypto.getRandomValues(new Uint32Array(settings.colors.length * settings.dustCount * 4));
+  let sample = 0;
+  const random = () => samples[sample++] / 2 ** 32;
   return settings.colors.map((color, index) => ({
     side: index === 0 ? 1 : -1,
     angle: settings.idleAngle,
@@ -193,10 +194,10 @@ function makeLights() {
     beam: beamTexture(color),
     glow: glowTexture(color),
     dust: Array.from({ length: settings.dustCount }, () => ({
-      phase: Math.random(),
-      offset: (Math.random() * 2 - 1) * 0.52,
-      speed: 0.017 + Math.random() * 0.018,
-      size: 0.4 + Math.random() * 0.65,
+      phase: random(),
+      offset: (random() * 2 - 1) * 0.52,
+      speed: 0.017 + random() * 0.018,
+      size: 0.55 + random() * 1.15,
     })),
   }));
 }
@@ -258,13 +259,9 @@ function initSpotlights() {
 
   function measure() {
     if (!sceneEvents) return;
-    const { clientWidth: width, clientHeight: height } = document.documentElement;
-    const [top, card] = layoutElements.map(element => element.getBoundingClientRect());
-    const gutter = Math.min(card.left, width - card.right);
-    const bandTop = Math.max(0, top.bottom);
-    const bandHeight = Math.min(height, card.top) - bandTop;
-    const compact = gutter < 76;
-    const fits = height >= 340 && (!compact || (width >= 380 && bandHeight >= 49));
+    const { width, height, top } = home.getBoundingClientRect();
+    const compact = width < 760;
+    const fits = height >= 260 && width > 0;
 
     layout = undefined;
     if (fits && !load) {
@@ -277,17 +274,12 @@ function initSpotlights() {
         .catch(() => { /* Keep the decorative layer hidden if a sprite fails to load. */ });
     }
     if (fits && lights) {
-      const size = compact ? Math.min(77, bandHeight * 0.75) : Math.min(183, gutter * 0.76);
-      // Keep the rear housing partially outside the viewport as the head turns.
-      const x = size * settings.pivotInset;
-      const y = compact ? bandTop + bandHeight * 0.46 : Math.max(42, size * 0.64);
-      const length = compact ? clamp(width * 0.75, 280, 540)
-        : clamp(Math.max(height * 1.22, width * 0.55), 560, 1450);
-      const mask = new Path2D();
-      mask.rect(0, 0, width, height);
-      mask.roundRect(card.left, card.top, card.width, card.height,
-        parseFloat(getComputedStyle(home).borderTopLeftRadius));
-      layout = { width, height, size, x, y, length, mask, compact };
+      // Mount the fixtures just above the auditorium, behind the header.
+      const size = clamp(width * 0.055, 44, 140);
+      const x = width * settings.pivotInset;
+      const y = -size * 0.77;
+      const length = clamp(width * (compact ? 0.88 : 0.49), 320, 1380);
+      layout = { width, height, top, size, x, y, length, compact };
       const density = Math.min(devicePixelRatio || 1, 1.25, Math.sqrt(2300000 / (width * height)));
       const pixelsWide = Math.round(width * density);
       const pixelsHigh = Math.round(height * density);
@@ -390,12 +382,11 @@ function initSpotlights() {
   }
 
   function draw() {
-    const { width, height, x, y, size, length, mask, compact } = layout;
+    const { width, height, x, y, size, length, compact } = layout;
     const lens = size * 0.29;
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     context.clearRect(0, 0, width, height);
     context.save();
-    context.clip(mask, 'evenodd');
     for (const light of lights) {
       context.save();
       context.translate(light.side === 1 ? x : width - x, y);
@@ -432,7 +423,7 @@ function initSpotlights() {
       const light = lights[index];
       const origin = light.side === 1 ? x : width - x;
       // Mirror the horizontal axis for the right fixture and limit its tilt.
-      const aim = pointer ? Math.atan2(pointer.y - y,
+      const aim = pointer ? Math.atan2(pointer.y - layout.top - y,
         Math.max(1, (pointer.x - origin) * light.side)) : settings.idleAngle;
       const target = clamp(aim, settings.minAngle + amplitude, settings.maxAngle - amplitude);
       const offset = light.turnAngle - target;
@@ -461,7 +452,7 @@ function initSpotlights() {
       const options = { passive: true, signal: sceneEvents.signal };
       window.addEventListener('resize', measure, options);
       window.addEventListener('scroll', measure, options);
-      for (const element of layoutElements) sizes.observe(element);
+      sizes.observe(home);
       measure();
     } else if (!visible && sceneEvents) {
       sceneEvents.abort();

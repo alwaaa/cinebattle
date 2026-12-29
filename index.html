@@ -14,6 +14,8 @@
         <link rel="stylesheet" href="src/events.css" />
         <link rel="stylesheet" href="src/leaderboard.css" />
         <link rel="stylesheet" href="src/spotlights.css" />
+        <link rel="stylesheet" href="src/home.css" />
+        <script type="module" src="src/home.js"></script>
         <script type="module" src="game.js"></script>
         <script type="module" src="src/spotlights.js"></script>
     </head>
@@ -21,12 +23,14 @@
         <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <symbol id="icon-clapper" viewBox="0 0 24 24"><path d="M3 10h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Zm0 0L2 6l17-4 1 4L3 10Zm3-5 3 3m4-5 3 3M8 10l3 4m4-4 3 4M3 14h18"/></symbol>
             <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7V5Z" fill="currentColor"/></symbol>
-            <symbol id="icon-trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0V3Zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 2h8"/></symbol>
+            <symbol id="icon-trophy" viewBox="0 0 24 24">
+                <path d="M6 3H18V9Q18 14 12 16Q6 14 6 9Z" fill="currentColor"/>
+                <path d="M6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 15V20M9 20H15M7 22H17" stroke-width="2.2"/>
+            </symbol>
             <symbol id="icon-heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5.3 5.3 0 0 0-7.5 0L12 7l-1.3-1.4a5.3 5.3 0 0 0-7.5 7.5L12 22l8.8-8.9a5.3 5.3 0 0 0 0-7.5Z"/></symbol>
             <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
             <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
         </svg>
-        <canvas class="spotlights" aria-hidden="true" hidden></canvas>
         <header class="top">
             <div class="top-inner">
                 <button class="brand" id="brand-home" type="button" aria-label="CineBattle — на главную">
@@ -42,72 +46,51 @@
         </header>
         <main class="shell">
             <section id="start" class="intro">
-                <div class="intro-art" aria-hidden="true">
-                    <svg class="reel-art" viewBox="0 0 356 385" fill="none">
-                        <path class="art-face" d="M-6 308C83 318 127 306 140 269L174 276C160 341 94 352-6 343Z"/>
-                        <path class="film-perfs" d="M-6 313C83 323 131 310 145 270M-6 338C94 347 155 336 169 275"/>
-                        <rect class="reel-holes" x="76" y="321" width="27" height="16" rx="1" transform="rotate(-5 89.5 329)"/>
-                        <rect class="reel-holes" x="108" y="316" width="27" height="16" rx="1" transform="rotate(-15 121.5 324)"/>
-                        <g transform="rotate(-23 170 200)">
-                            <g transform="translate(128 188)">
-                                <circle r="102" class="art-shadow" cy="9" cx="4"/>
-                                <circle r="98" class="art-face"/><circle r="89" class="art-faint"/>
-                                <g class="reel-holes">
-                                    <circle cy="-56" r="20"/><circle cx="53" cy="-17" r="20"/>
-                                    <circle cx="33" cy="45" r="20"/><circle cx="-33" cy="45" r="20"/>
-                                    <circle cx="-53" cy="-17" r="20"/><circle r="11"/>
-                                </g>
-                                <circle r="21" class="art-faint"/>
-                            </g>
-                        </g>
-                        <path class="art-faint" d="M66 54v12m-6-6h12m197 51v14m-7-7h14m14 137h8M32 286h9"/>
-                    </svg>
-                    <svg class="popcorn-art" viewBox="0 0 342 405" fill="none">
-                        <g transform="rotate(-16 174 294)">
-                            <rect class="art-shadow" x="86" y="249" width="216" height="117" rx="12"/>
-                            <rect class="art-face" x="80" y="240" width="216" height="117" rx="12"/>
-                            <rect class="art-faint" x="90" y="250" width="196" height="97" rx="7"/>
-                            <path class="art-faint" d="M97 267h181m-181 6h181m-181 58h181m-181 7h181"/>
-                            <rect class="reel-holes" x="112" y="281" width="150" height="42" rx="6"/>
-                            <circle class="art-faint" cx="140" cy="302" r="13"/><circle class="art-faint" cx="234" cy="302" r="13"/>
-                            <path class="art-faint" d="M140 302h94"/>
-                        </g>
-                        <g transform="rotate(15 221 159)">
-                            <path class="kernels" d="M154 129c-13-8-12-27 4-31-1-18 20-25 31-13 0-22 26-30 39-12 15-12 36-2 34 15 16-8 35 4 32 21 15 5 21 16 15 27Z"/>
-                            <path class="kernel-lines" d="M161 104q8-11 20-5m5 21q7-14 20-10m4-24q10-2 15 8m16 18q3-14 16-15m10 24q9-10 20-7"/>
-                            <path class="popcorn-box" d="M153 129h151l-23 119H176Z"/>
-                            <path class="popcorn-stripes" d="M164 131h23l12 115h-17Zm54 0h24l-4 115h-18Zm55 0h22l-21 115h-17Z"/>
-                            <path class="kernel-lines" d="M154 140h147m-121 97h97"/>
-                        </g>
-                        <path class="art-faint" d="M110 101v14m-7-7h14m183 73v12m-6-6h12M67 183h8m215 207h10"/>
-                    </svg>
-                </div>
+                <canvas class="spotlights" aria-hidden="true" hidden></canvas>
+                <div class="intro-art" aria-hidden="true"></div>
                 <div class="intro-body">
-                    <div class="hero-emblem">
-                        <svg class="icon" aria-hidden="true"><use href="#icon-clapper"/></svg>
-                    </div>
-                    <h1>CineBattle</h1>
-                    <p class="hero-subtitle">Каждая попытка - новая история.</p>
+                    <h1 aria-label="CineBattle">
+                        <svg viewBox="0 0 1034 148" aria-hidden="true" focusable="false">
+                            <defs>
+                                <linearGradient id="title-pink" gradientUnits="userSpaceOnUse" x2="2" y2="140">
+                                    <stop stop-color="#ffdae2"/>
+                                    <stop offset=".37" stop-color="#ff9ace"/>
+                                    <stop offset=".72" stop-color="#ff378b"/>
+                                    <stop offset="1" stop-color="#f41067"/>
+                                </linearGradient>
+                            </defs>
+                            <g fill="url(#title-pink)" transform="translate(52 1) skewX(-20)" fill-rule="evenodd">
+                                <path d="M111 51H72V40Q72 29 58 30Q42 30 42 46V96Q42 111 57 109Q72 108 72 92V84L111 82V92Q111 138 54 143Q1 148 1 105V50Q1 0 61 0Q111 0 111 37Z"/>
+                                <path d="M121 0H160V131L121 135Z"/>
+                                <path d="M170 130V0H206L245 65V0H281V123L246 125L206 64V128Z"/>
+                                <path d="M291 0H381V28H329V46H375V72H329V94L381 92V120L291 123Z"/>
+                                <path d="M391 0H454Q495 0 495 31Q495 51 478 57Q498 61 498 84Q498 119 452 119H391ZM429 25V46H445Q457 46 457 35Q457 25 445 25ZM429 69V93H446Q460 93 460 81Q460 69 446 69Z"/>
+                                <path d="M502 119L540 0H589L625 122L586 121L581 101H544L538 120ZM550 74H575L563 30Z"/>
+                                <path d="M604 0H700V28H672V123L633 122V28H604Z"/>
+                                <path d="M706 0H802V29H774V130L735 127V29H706Z"/>
+                                <path d="M810 0H849V104L880 107V138L810 132Z"/>
+                                <path d="M889 0H978V30H928V51L971 52V80L928 78V110L978 115V145L889 139Z"/>
+                            </g>
+                        </svg>
+                    </h1>
+                    <p class="hero-subtitle">Угадывай фильмы по кадрам.<br/>Собирай предметы. Побеждай боссов.</p>
                     <div class="home-actions">
                         <button id="play" class="primary">
-                            <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Играть
+                            <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg><span>Играть</span>
                         </button>
                         <button id="open-leaderboard" class="quiet">
                             <svg class="icon" aria-hidden="true"><use href="#icon-trophy"/></svg> Рейтинг
                         </button>
                     </div>
-                    <p class="muted small" id="load-status" role="status">
-                        Угадывай фильмы по кадрам, собирай предметы и создавай уникальные комбинации эффектов.
-                    </p>
+                    <p class="muted small" id="load-status" role="status"></p>
                 </div>
-                <p class="home-tagline">Для истинных экспертов кино</p>
             </section>
             <section id="item-catalog" class="item-catalog" aria-labelledby="item-catalog-title" hidden>
                 <div class="item-catalog-header">
                     <h1 id="item-catalog-title" tabindex="-1">Предметы</h1>
                     <button class="quiet" id="items-home" type="button">На главную</button>
                 </div>
-                <div class="item-catalog-pages" id="item-catalog-pages"></div>
+                <div class="item-catalog-pages" id="item-catalog-pages" tabindex="0" role="region" aria-labelledby="item-catalog-title"></div>
                 <nav class="item-catalog-pagination" id="item-catalog-pagination" aria-label="Страницы каталога предметов" hidden>
                     <button class="quiet" id="items-previous" type="button" aria-controls="item-catalog-pages" disabled>Назад</button>
                     <span id="items-page" role="status"></span>

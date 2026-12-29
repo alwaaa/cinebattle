@@ -796,14 +796,6 @@ footer {
   }
   .hud { padding-block: 12px; }
   .metric { padding: 8px clamp(20px, 1.8vw, 28px); }
-  #reward {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    min-height: clamp(580px, 49vh, 740px);
-    margin-top: 22px;
-    padding: clamp(52px, 4.6vh, 72px);
-  }
-  #reward h1 { font-size: clamp(48px, 3.8vh, 58px); }
   .reward-choices { column-gap: clamp(18px, 1.6vw, 28px); }
 }
 

@@ -1,5 +1,6 @@
 import { inventoryEntries } from './inventory.js';
 import { itemCharges } from './items.js';
+import { getItemTheme } from './item-appearance.js';
 
 const number = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
 function label(tag, text, className) {
@@ -113,11 +114,26 @@ export function createItemTooltip(id) {
   return { show, hide, scheduleHide, dispose };
 }
 
-function effectLine(text, className) {
+// A sign alone doesn't tell us whether a change in damage helps the player.
+function effectTone(id, value, followingText) {
+  if (followingText.startsWith(' урона')) return value.startsWith('−') ? 'benefit' : 'penalty';
+  if (value.startsWith('×')) return Number(value.slice(1).replace(',', '.')) < 1 ? 'penalty' : 'benefit';
+  if (/^[−-]/.test(value)) return 'penalty';
+  if (value.startsWith('+')) return 'benefit';
+  if (['season_pass', 'stunt_double', 'stunt_medkit', 'combo_pack'].includes(id)) return 'benefit';
+}
+
+function effectLine(text, className, ticketId) {
   const line = label('span', '', className);
-  const parts = text.split(/([+−-]?\d+(?:[,.]\d+)?%?)/);
+  const pattern = ticketId ? /([+−×-]?\d+(?:[,.]\d+)?%?)/ : /([+−-]?\d+(?:[,.]\d+)?%?)/;
+  const parts = text.split(pattern);
   parts.forEach((part, index) => {
-    line.append(index % 2 ? label('b', part) : part);
+    if (index % 2) {
+      const tone = ticketId && effectTone(ticketId, part, parts[index + 1]);
+      line.append(label('b', part, tone));
+    } else {
+      line.append(part);
+    }
   });
   return line;
 }
@@ -126,9 +142,11 @@ export function renderReward(container, choices, onChoose) {
   disposeReward();
   const tooltip = createItemTooltip('item-status-tooltip');
   disposeReward = tooltip.dispose;
-  container.replaceChildren(...choices.map(item => {
+  const tickets = container.id === 'reward-choices';
+  container.replaceChildren(...choices.map((item, index) => {
     const card = document.createElement('div');
-    card.className = 'item-card';
+    card.className = tickets ? 'item-ticket' : 'item-card';
+    if (tickets) card.dataset.theme = getItemTheme(item);
     const title = label('strong', item.name);
     title.id = `reward-title-${item.id}`;
     const choose = label('button', '', 'item-choice');
@@ -151,13 +169,23 @@ export function renderReward(container, choices, onChoose) {
     description.id = `reward-effect-${item.id}`;
     const cleanDescription = item.description.replace(/\s*Уникальн(?:ый|ая|ое)\./g, '').replace(/\s*Расходует один заряд\./g, '');
     const [effect, detail] = rewardEffects[item.id] ?? [cleanDescription];
-    description.append(effectLine(effect));
+    const ticketId = tickets ? item.id : undefined;
+    description.append(effectLine(effect, '', ticketId));
     if (detail) {
       const { healthFactor, correctDamage, baseScorePenaltyHundredths } = item.effects;
       const tone = healthFactor || correctDamage || baseScorePenaltyHundredths ? 'item-cost' : 'item-condition';
-      description.append(effectLine(detail, tone));
+      description.append(effectLine(detail, tone, ticketId));
     }
-    card.append(choose, itemIcon(item), title, statuses, description);
+    card.append(choose);
+    const face = tickets ? label('div', '', 'ticket-face') : card;
+    face.append(itemIcon(item), title, statuses, description);
+    if (tickets) {
+      face.prepend(label('span', '', 'ticket-surface'));
+      const stub = label('span', '№ ' + String(index + 1).padStart(4, '0'), 'ticket-stub');
+      stub.setAttribute('aria-hidden', 'true');
+      face.append(stub);
+      card.append(face);
+    }
     choose.addEventListener('click', () => {
       disposeReward();
       onChoose(item);

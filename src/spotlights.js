@@ -33,8 +33,7 @@ const canvas = document.querySelector('.spotlights');
 const context = canvas.getContext('2d');
 const home = document.getElementById('start');
 const header = document.querySelector('.top');
-const footer = document.querySelector('.shell > footer');
-const layoutElements = [header, home, footer];
+const layoutElements = [header, home];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const finePointer = matchMedia('(any-pointer: fine)');
 const forcedColors = matchMedia('(forced-colors: active)');
@@ -182,21 +181,6 @@ function headTextures(sprite) {
     reflection: surface(size, size) };
 }
 
-function featherRect(rect, previous) {
-  const padding = 48;
-  const width = Math.ceil(rect.width + 2 * padding);
-  const height = Math.ceil(rect.height + 2 * padding);
-  let image = previous?.image;
-  if (image?.width !== width || image.height !== height) {
-    const feather = surface(width, height);
-    feather.shadowColor = '#000';
-    feather.shadowBlur = 30;
-    feather.fillRect(padding, padding, rect.width, rect.height);
-    image = feather.canvas;
-  }
-  return { image, x: rect.left - padding, y: rect.top - padding };
-}
-
 function makeLights() {
   return settings.colors.map((color, index) => ({
     side: index === 0 ? 1 : -1,
@@ -275,14 +259,13 @@ function initSpotlights() {
   function measure() {
     if (!sceneEvents) return;
     const { clientWidth: width, clientHeight: height } = document.documentElement;
-    const [top, card, bottom] = layoutElements.map(element => element.getBoundingClientRect());
+    const [top, card] = layoutElements.map(element => element.getBoundingClientRect());
     const gutter = Math.min(card.left, width - card.right);
     const bandTop = Math.max(0, top.bottom);
     const bandHeight = Math.min(height, card.top) - bandTop;
     const compact = gutter < 76;
     const fits = height >= 340 && (!compact || (width >= 380 && bandHeight >= 49));
 
-    const previousEdge = layout?.footerEdge;
     layout = undefined;
     if (fits && !load) {
       load = loadHead()
@@ -304,9 +287,7 @@ function initSpotlights() {
       mask.rect(0, 0, width, height);
       mask.roundRect(card.left, card.top, card.width, card.height,
         parseFloat(getComputedStyle(home).borderTopLeftRadius));
-      mask.rect(bottom.left, bottom.top, bottom.width, bottom.height);
-      const footerEdge = featherRect(bottom, previousEdge);
-      layout = { width, height, size, x, y, length, mask, footerEdge, compact };
+      layout = { width, height, size, x, y, length, mask, compact };
       const density = Math.min(devicePixelRatio || 1, 1.25, Math.sqrt(2300000 / (width * height)));
       const pixelsWide = Math.round(width * density);
       const pixelsHigh = Math.round(height * density);
@@ -409,7 +390,7 @@ function initSpotlights() {
   }
 
   function draw() {
-    const { width, height, x, y, size, length, mask, footerEdge, compact } = layout;
+    const { width, height, x, y, size, length, mask, compact } = layout;
     const lens = size * 0.29;
     context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     context.clearRect(0, 0, width, height);
@@ -425,9 +406,6 @@ function initSpotlights() {
       context.restore();
     }
     context.restore();
-    context.globalCompositeOperation = 'destination-out';
-    context.drawImage(footerEdge.image, footerEdge.x, footerEdge.y);
-    context.globalCompositeOperation = 'source-over';
   }
 
   function tick(now) {

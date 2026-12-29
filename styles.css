@@ -59,7 +59,7 @@ button:disabled { opacity: .52; cursor: default; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.shell, .top-inner {
+.shell, .top-inner, .footer-inner {
   width: min(1120px, 100% - 48px);
   margin-inline: auto;
 }
@@ -822,19 +822,26 @@ input::placeholder { color: var(--muted); }
 .finish .primary, #finish-home { width: 100%; }
 #finish-home { margin-top: 9px; }
 footer {
-  margin: auto 0 18px;
-  padding-top: 13px;
-  border-top: 1px solid var(--line);
+  padding-bottom: 18px;
   color: var(--muted);
   font-size: 12px;
+}
+.footer-inner {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.shell:has(> .intro:not([hidden])) + footer {
+  background: linear-gradient(0deg, #09070fe6, transparent);
+}
+.shell:has(> .intro:not([hidden])) + footer .footer-inner {
+  border-color: transparent;
 }
 
 /* Give the main screens more room on wide, tall viewports. */
 @media (min-width: 1200px) and (min-height: 1100px),
        (min-width: 2100px) and (min-height: 1000px) {
-  .shell, .top-inner { width: min(1360px, 100% - 80px); }
+  .shell, .top-inner, .footer-inner { width: min(1360px, 100% - 80px); }
   .shell > .intro { margin-block: auto; }
-  .intro:not([hidden]) ~ footer { margin-top: 0; }
   .intro-body { padding-block: 94px 16px; }
   .intro-art svg { width: clamp(174px, 34%, 430px); }
   .hero-emblem { width: 104px; margin-bottom: 17px; }
@@ -863,7 +870,7 @@ footer {
 }
 
 @media (max-width: 650px) {
-  .shell, .top-inner { width: calc(100% - 28px); }
+  .shell, .top-inner, .footer-inner { width: calc(100% - 28px); }
   .top-inner { min-height: 58px; }
   .intro-art svg { opacity: .47; top: 26%; }
   .reel-art { left: -15%; }

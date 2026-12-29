@@ -17,12 +17,65 @@
         <link rel="stylesheet" href="src/spotlights.css" />
         <link rel="stylesheet" href="src/home.css" />
         <link rel="stylesheet" href="src/mode-selection.css" />
+        <link rel="stylesheet" href="src/player-dialog.css" />
         <script type="module" src="src/home.js"></script>
         <script type="module" src="game.js"></script>
         <script type="module" src="src/spotlights.js"></script>
     </head>
     <body>
         <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <symbol id="player-clapper" viewBox="0 0 128 128" overflow="visible">
+                <defs>
+                    <linearGradient id="slate-glass" x2=".28" y2="1">
+                        <stop stop-color="#6317a9"/>
+                        <stop offset=".32" stop-color="#27064c"/>
+                        <stop offset=".78" stop-color="#110523"/>
+                        <stop offset="1" stop-color="#300955"/>
+                    </linearGradient>
+                    <linearGradient id="slate-edge" x2=".7" y2="1">
+                        <stop stop-color="#ffe4ff"/>
+                        <stop offset=".3" stop-color="#b549ff"/>
+                        <stop offset=".54" stop-color="#f6caff"/>
+                        <stop offset=".8" stop-color="#9231ff"/>
+                        <stop offset="1" stop-color="#e797ff"/>
+                    </linearGradient>
+                    <linearGradient id="slate-stripe" x2="0" y2="1">
+                        <stop stop-color="#fff5ff"/>
+                        <stop offset=".12" stop-color="#e79aff"/>
+                        <stop offset=".64" stop-color="#ad4cff"/>
+                        <stop offset="1" stop-color="#f3ceff"/>
+                    </linearGradient>
+                    <filter id="slate-light" x="-.6" y="-.9" width="2.2" height="2.8" color-interpolation-filters="sRGB">
+                        <feGaussianBlur stdDeviation="3.2" result="bloom"/>
+                        <feGaussianBlur stdDeviation="1" result="light"/>
+                        <feMerge>
+                            <feMergeNode in="bloom"/>
+                            <feMergeNode in="light"/><feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+                    <g id="slate-bar">
+                        <rect x="12" width="104" height="15" rx="2.5" fill="#390869" stroke="url(#slate-edge)" stroke-width="1.5"/>
+                        <path d="M36 1H47L56 14H45ZM60 1H71L80 14H69ZM84 1H95L104 14H93Z"
+                              fill="url(#slate-stripe)" stroke="#fbe0ff" stroke-width="1.2" filter="url(#slate-light)"/>
+                        <path d="M15 1H113M16 14H114" stroke="#fddcff" stroke-opacity=".65"/>
+                    </g>
+                    <circle id="slate-rivet" r="2" fill="#6d22c3" stroke="#ffdaff" stroke-width="1.3"/>
+                </defs>
+                <g transform="translate(-3 -2) rotate(-15 64 66)" stroke-linejoin="round">
+                    <rect x="9" y="54" width="106" height="60" rx="9" fill="#7114d1" stroke="#ad45ff" stroke-width="2" filter="url(#slate-light)"/>
+                    <rect x="12" y="53" width="104" height="60" rx="8" fill="url(#slate-glass)" stroke="url(#slate-edge)" stroke-width="1.7"/>
+                    <path d="M13 68V105Q13 112 20 112H66M16 73H111M27 109H107" fill="none" stroke="#b256ff" stroke-opacity=".35"/>
+                    <use href="#slate-bar" transform="translate(0 68) scale(1 -1)"/>
+                    <use href="#slate-bar" transform="rotate(-12 14 53) translate(0 38)"/>
+                    <path d="M11 42Q11 38 15 38H24Q26 38 29 41L42 57V64Q42 68 38 68H14Q11 68 11 64Z"
+                          fill="url(#slate-glass)" stroke="url(#slate-edge)" stroke-width="1.5"/>
+                    <g filter="url(#slate-light)">
+                        <use href="#slate-rivet" x="20" y="45"/><use href="#slate-rivet" x="19" y="60"/><use href="#slate-rivet" x="34" y="60"/>
+                        <path d="M56 80Q56 77 59 78.5L77 89Q79 90.5 77 92L59 102Q56 103.5 56 100Z"
+                              fill="url(#slate-stripe)" stroke="#fff5ff" stroke-width="1.7"/>
+                    </g>
+                </g>
+            </symbol>
             <symbol id="icon-clapper" viewBox="0 0 24 24"><path d="M3 10h18v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Zm0 0L2 6l17-4 1 4L3 10Zm3-5 3 3m4-5 3 3M8 10l3 4m4-4 3 4M3 14h18"/></symbol>
             <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7V5Z" fill="currentColor"/></symbol>
             <symbol id="icon-trophy" viewBox="0 0 24 24">

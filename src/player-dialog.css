@@ -1,0 +1,282 @@
+/* The transparent dialog is the scroll area when the keyboard reduces the viewport. */
+html:has(#player-dialog[open]) { overflow: hidden; }
+#player-dialog {
+  --clapper: 128px;
+  --gutter: 34px;
+  --notch: 18px;
+  --edge: #d78aff;
+  --curve: 25px;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(20px + var(--clapper) * .56) 16px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#player-dialog[open] { display: flex; }
+#player-dialog::backdrop {
+  background: #070311a8;
+  backdrop-filter: blur(7px);
+}
+#player-dialog form {
+  position: relative;
+  isolation: isolate;
+  width: min(484px, 100%);
+  margin: auto;
+  border-radius: var(--curve);
+  box-shadow: 0 22px 54px #040108a8, 0 0 38px #992bff38, 0 0 9px #ce69ff4f;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+/* Each half owns a quarter-circle at the join, regardless of the form's height. */
+#player-dialog .player-details {
+  --cut: bottom;
+  --wash: radial-gradient(ellipse 75% 53% at 50% 0, #7d27c64a, transparent);
+  position: relative;
+  padding: calc(var(--clapper) * .46) var(--gutter) 14px;
+}
+#player-dialog .dialog-actions {
+  --cut: top;
+  --wash: linear-gradient(transparent, #440d702e);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 26px var(--gutter) 30px;
+}
+#player-dialog :is(.player-details, .dialog-actions)::before {
+  --hole: transparent calc(var(--notch) - .8px), black var(--notch);
+  --rim: var(--edge) calc(var(--notch) + .6px), #bd52ff42 calc(var(--notch) + 2px), transparent calc(var(--notch) + 13px);
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--edge);
+  background:
+    radial-gradient(circle at left var(--cut), var(--rim)),
+    radial-gradient(circle at right var(--cut), var(--rim)),
+    var(--wash),
+    linear-gradient(90deg, #1b1029f7, #100b19f5 30% 70%, #1b1029f7);
+  background-origin: border-box;
+  mask: radial-gradient(circle at left var(--cut), var(--hole)),
+    radial-gradient(circle at right var(--cut), var(--hole));
+  mask-composite: intersect;
+}
+#player-dialog .player-details::before {
+  border-bottom: 0;
+  border-radius: var(--curve) var(--curve) 0 0;
+  box-shadow: inset 0 7px 20px -9px #c34aff66;
+}
+#player-dialog .dialog-actions::before {
+  border-top: 0;
+  border-radius: 0 0 var(--curve) var(--curve);
+  box-shadow: inset 0 -7px 20px -9px #c34aff66;
+}
+#player-dialog .dialog-actions::after {
+  content: "";
+  position: absolute;
+  inset: -2px calc(var(--notch) + 8px) auto;
+  height: 4px;
+  background: radial-gradient(circle, #c36bff 1.4px, transparent 2px) left center / 12px 4px round no-repeat;
+  filter: drop-shadow(0 0 3px #ae41ff);
+}
+
+#player-dialog .player-clapper {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -56%;
+  width: var(--clapper);
+  height: var(--clapper);
+  overflow: visible;
+  pointer-events: none;
+}
+#player-dialog .player-details::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(100%, var(--clapper) * 3);
+  height: calc(var(--clapper) * 1.75);
+  background:
+    radial-gradient(ellipse 50% 1.8%, #fff, #dd9aff99 49%, transparent),
+    radial-gradient(ellipse 50% 16%, #a638ffab, transparent),
+    radial-gradient(ellipse closest-side, #9d38ff99, transparent);
+}
+#player-dialog h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 36px;
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  text-shadow: 0 2px 6px #05000c99;
+}
+#player-dialog .muted {
+  margin: 10px 0 22px;
+  text-align: center;
+  text-wrap: balance;
+  color: #eee5f8;
+  font-size: 17px;
+}
+#player-dialog label[for="player-name"] { display: block; margin-bottom: 8px; }
+#player-dialog .text-input {
+  display: block;
+  width: 100%;
+  min-height: 55px;
+  padding: 12px 16px;
+  border-radius: 13px;
+  background: #08060ef5;
+  border-color: #9c58ce;
+  color: white;
+  font-weight: 650;
+  transition: border-color var(--speed), box-shadow var(--speed), opacity var(--speed);
+}
+#player-dialog .text-input::placeholder { color: #b5a7c3; }
+#player-dialog .text-input:disabled { opacity: .5; }
+#player-dialog .text-input:focus {
+  border-color: #e3a8ff;
+  box-shadow: inset 0 0 10px #be49ff26, 0 0 4px #d16aff8c, 0 0 18px #aa39ff4d;
+}
+#player-dialog .anonymous-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+#player-dialog .anonymous-option input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 23px;
+  height: 23px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1.5px solid #d3b9e8;
+  background: #100a19;
+  transition: border-color var(--speed), box-shadow var(--speed);
+}
+#player-dialog .anonymous-option input::before {
+  content: "";
+  width: 12px;
+  height: 7px;
+  border: solid white;
+  border-width: 0 0 2.5px 2.5px;
+  transform: translateY(-1px) rotate(-45deg) scale(0);
+  transition: transform 150ms ease-out;
+}
+#player-dialog .anonymous-option input:checked {
+  border-color: #e7aeff;
+  background: linear-gradient(#bd5aff, #7011cd);
+  box-shadow: 0 0 12px #ad42ff8c;
+}
+#player-dialog .anonymous-option input:checked::before { transform: translateY(-1px) rotate(-45deg); }
+#player-dialog .player-error {
+  margin: 0;
+  color: #ff9dbd;
+  font-size: 14px;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+#player-dialog .player-error:not(:empty) { margin: 3px 0 8px; }
+
+/* Move only the face of each button so the hit area stays still. */
+#player-dialog button {
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  color: white;
+  background: none;
+  box-shadow: none;
+  transform: none;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+#player-dialog button span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 57px;
+  padding: 8px 4px;
+  pointer-events: none;
+  border: 1px solid #8e4cb4;
+  border-radius: inherit;
+  background: #150d20b0;
+  transition: transform var(--speed) ease-out;
+}
+#player-dialog .primary span {
+  border-color: #da8dff;
+  background: linear-gradient(165deg, #fd99ff47, transparent 60%),
+    linear-gradient(#bb45fb, #8422df 55%, #5911b5);
+  box-shadow: inset 0 1px 2px #ffd6ff91, 0 0 20px #9f21ff52;
+  text-shadow: 0 1px 3px #45069480;
+}
+#player-dialog button span::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: #eccaff12;
+  box-shadow: inset 0 0 0 1px #e3a2ff80, 0 0 22px #b442ff66;
+  opacity: 0;
+  transition: opacity var(--speed);
+}
+#player-dialog :is(button, input[type="checkbox"]):focus-visible { outline-color: #ebcaff; }
+@media (hover: hover) {
+  #player-dialog button:hover span::after { opacity: 1; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #player-dialog button:hover span { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #player-dialog button:active span { transform: scale(.98); transition-duration: 70ms; }
+  #player-dialog[open]::backdrop { animation: player-fade 280ms ease-out; }
+  #player-dialog[open] form { animation: player-in 300ms ease-out; }
+  #player-dialog[open] .player-clapper,
+  #player-dialog[open] .player-details::after { animation: player-fade 280ms 70ms ease-out backwards; }
+}
+@keyframes player-fade { from { opacity: 0; } }
+@keyframes player-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+
+@media (max-width: 520px) {
+  #player-dialog { --clapper: 104px; --gutter: 21px; --notch: 16px; --curve: 22px; }
+  #player-dialog form { font-size: 16px; }
+  #player-dialog h2 { font-size: 29px; }
+  #player-dialog .muted { font-size: 15px; margin: 9px 0 18px; }
+  #player-dialog .text-input { min-height: 52px; }
+  #player-dialog .dialog-actions { gap: 14px; padding-block: 22px 24px; }
+  #player-dialog button { font-size: 17px; }
+  #player-dialog button span { min-height: 52px; }
+}
+@media (max-height: 520px) {
+  #player-dialog { --clapper: 80px; padding-block: 55px 10px; }
+  #player-dialog .player-details { padding-bottom: 7px; }
+  #player-dialog h2 { font-size: 26px; }
+  #player-dialog .muted { margin: 5px 0 10px; }
+  #player-dialog .text-input, #player-dialog button span { min-height: 48px; }
+  #player-dialog .anonymous-option { margin-top: 4px; }
+  #player-dialog .dialog-actions { padding-block: 17px; }
+}
+@media (forced-colors: active) {
+  #player-dialog .anonymous-option input { appearance: auto; }
+  #player-dialog .anonymous-option input::before { content: none; }
+  #player-dialog :is(button, input[type="checkbox"]):focus-visible { outline-color: Highlight; }
+}

@@ -30,5 +30,21 @@ export const franchises = [
   { id: 'twilight', name: 'Сумерки', ru: ['Сумерки. Сага'], en: ['Twilight', 'The Twilight Saga'], movieIds: [401177, 420224, 527662] },
   { id: 'deadpool', name: 'Дэдпул', ru: ['Дедпул'], en: ['Deadpool'], movieIds: [462360, 961715] },
   { id: 'guardians', name: 'Стражи Галактики', ru: [], en: ['Guardians of the Galaxy'], movieIds: [689066, 841263] },
-  { id: 'avengers', name: 'Мстители', ru: [], en: ['The Avengers', 'Avengers'], movieIds: [263531, 679830, 843649, 843650] }
+  { id: 'avengers', name: 'Мстители', ru: [], en: ['The Avengers', 'Avengers'], movieIds: [263531, 679830, 843649, 843650] },
+  { id: 'brother', name: 'Брат', ru: [], en: ['Brother'], movieIds: [41519, 41520] },
+  { id: 'armour-of-god', name: 'Доспехи Бога', ru: [], en: ['Armour of God', 'Armor of God'], movieIds: [24705, 24701] },
+  { id: 'iron-man', name: 'Железный человек', ru: [], en: ['Iron Man'], movieIds: [61237, 411924, 462762] },
+  { id: 'evil-dead', name: 'Зловещие мертвецы', ru: [], en: ['The Evil Dead', 'Evil Dead'], movieIds: [2894, 2918] },
+  { id: 'now-you-see-me', name: 'Иллюзия обмана', ru: [], en: ['Now You See Me'], movieIds: [522892, 786958] },
+  { id: 'ghostbusters', name: 'Охотники за привидениями', ru: [], en: ['Ghostbusters'], movieIds: [2467, 2461] },
+  { id: 'last-warrior', name: 'Последний богатырь', ru: [], en: ['The Last Warrior'], movieIds: [976642, 1249172] },
+  { id: 'soviet-holmes', name: 'Приключения Шерлока Холмса и доктора Ватсона', ru: ['Шерлок Холмс и доктор Ватсон'], en: ['The Adventures of Sherlock Holmes and Dr Watson'], movieIds: [368937, 368936] },
+  { id: 'rambo', name: 'Рэмбо', ru: [], en: ['Rambo'], movieIds: [4087, 6352] },
+  { id: 'lethal-weapon', name: 'Смертельное оружие', ru: [], en: ['Lethal Weapon'], movieIds: [15061, 8130] },
+  { id: 'taxi', name: 'Такси', ru: [], en: ['Taxi'], movieIds: [14349, 854, 14339] },
+  { id: 'dark-knight', name: 'Тёмный рыцарь', ru: [], en: ['The Dark Knight', 'Dark Knight'], movieIds: [111543, 437410] },
+  { id: 'thor', name: 'Тор', ru: [], en: ['Thor'], movieIds: [258941, 822709] },
+  { id: 'three-bogatyrs', name: 'Три богатыря', ru: [], en: ['Three Bogatyrs', 'Three Heroes'], movieIds: [4419497, 4489198] },
+  { id: 'spider-man', name: 'Человек-паук', ru: [], en: ['Spider-Man', 'Spiderman'], movieIds: [838, 920265, 1008445, 1309570] },
+  { id: 'ace-ventura', name: 'Эйс Вентура', ru: [], en: ['Ace Ventura'], movieIds: [2868, 3679] }
 ];

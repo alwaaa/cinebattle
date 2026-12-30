@@ -270,7 +270,7 @@ function openReward() {
     afterReward();
     showHealthLoss(previousHealth, state.health);
   });
-  $('reward-title').focus();
+  $('reward-title').focus({ preventScroll: true });
 }
 async function nextQuestion() {
   const token = session;

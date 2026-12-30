@@ -1,31 +1,14 @@
-/* In a round the ticket hangs outside the stage, independent of the number of items. */
+/* In the auditorium the ticket hangs outside the stage, independent of the number of items. */
 @media (min-width: 900px) {
-  #game:has(#round-view:not([hidden])) .inventory {
+  #game > .inventory {
     position: absolute;
     top: calc(var(--hud-height) + var(--panel-gap));
     right: calc(100% + 1.45vw);
     width: var(--rail);
     max-height: calc(100% - var(--hud-height) - var(--panel-gap));
   }
-  #game:has(#round-view:not([hidden])) .inventory:not(:has(.inventory-button:nth-child(3), .inventory-bonuses:not(:empty))) {
+  #game > .inventory:not(:has(.inventory-button:nth-child(3), .inventory-bonuses:not(:empty))) {
     width: clamp(162px, 12vw, 194px);
-  }
-  /* Preserve the existing two columns for rewards and events. */
-  #game:has(#round-view[hidden]):has(.inventory:not([hidden])) {
-    --inventory-space: 224px;
-    display: grid;
-    grid-template-columns: var(--inventory-space) min(var(--game-width), calc(100% - var(--inventory-space)));
-    align-self: center;
-    width: min(calc(100vw - 64px), calc(var(--game-width) + 2 * var(--inventory-space)));
-    max-width: none;
-    margin-inline: 0;
-    & > :not(.inventory) { grid-column: 2; min-width: 0; }
-    & .inventory {
-      grid-area: 1 / 1 / span 2;
-      align-self: start;
-      margin-right: 16px;
-    }
-    &:has(#event-status:not([hidden])) .inventory { grid-row: 1 / span 3; }
   }
 }
 

@@ -37,7 +37,7 @@ export const franchises = [
   { id: 'evil-dead', name: 'Зловещие мертвецы', ru: [], en: ['The Evil Dead', 'Evil Dead'], movieIds: [2894, 2918, 2909] },
   { id: 'now-you-see-me', name: 'Иллюзия обмана', ru: [], en: ['Now You See Me'], movieIds: [522892, 786958, 915178] },
   { id: 'ghostbusters', name: 'Охотники за привидениями', ru: [], en: ['Ghostbusters'], movieIds: [2467, 2461] },
-  { id: 'last-warrior', name: 'Последний богатырь', ru: [], en: ['The Last Warrior'], movieIds: [976642, 1249172, 1272246] },
+  { id: 'last-warrior', name: 'Последний богатырь', ru: [], en: ['The Last Warrior'], movieIds: [976642, 1249172, 1272246, 8484833] },
   { id: 'soviet-holmes', name: 'Приключения Шерлока Холмса и доктора Ватсона', ru: ['Шерлок Холмс и доктор Ватсон'], en: ['The Adventures of Sherlock Holmes and Dr Watson'], movieIds: [368936, 354799, 368937] },
   { id: 'rambo', name: 'Рэмбо', ru: [], en: ['Rambo'], movieIds: [4087, 6352] },
   { id: 'lethal-weapon', name: 'Смертельное оружие', ru: [], en: ['Lethal Weapon'], movieIds: [15061, 8130, 8131] },
@@ -45,7 +45,7 @@ export const franchises = [
   { id: 'dark-knight', name: 'Тёмный рыцарь', ru: [], en: ['The Dark Knight', 'Dark Knight'], movieIds: [47237, 111543, 437410] },
   { id: 'thor', name: 'Тор', ru: [], en: ['Thor'], movieIds: [258941, 595938, 822709] },
   { id: 'three-bogatyrs', name: 'Три богатыря', ru: [], en: ['Three Bogatyrs', 'Three Heroes'], movieIds: [81041, 147818, 252022, 432650, 809087, 1113014, 4419497, 4489198, 7527356] },
-  { id: 'spider-man', name: 'Человек-паук', ru: [], en: ['Spider-Man', 'Spiderman'], movieIds: [838, 2898, 82441, 690593, 920265, 1008445, 1309570, 5494049] },
+  { id: 'spider-man', name: 'Человек-паук', ru: [], en: ['Spider-Man', 'Spiderman'], movieIds: [838, 2898, 82441, 278217, 602409, 690593, 920265, 1008445, 1309570, 5494049] },
   { id: 'ace-ventura', name: 'Эйс Вентура', ru: [], en: ['Ace Ventura'], movieIds: [2868, 3679] },
   { id: 'asterix-obelix', name: 'Астерикс и Обеликс', ru: [], en: ['Asterix and Obelix', 'Astérix & Obélix'], movieIds: [13845, 595] },
   { id: 'baba-yaga', name: 'Баба Яга спасает…', ru: [], en: [], movieIds: [4536580, 5958246] },
@@ -80,8 +80,7 @@ export const franchises = [
   { id: 'eastrail-177', name: 'Неуязвимый / Сплит', ru: [], en: ['Eastrail 177'], movieIds: [866, 930534] },
   { id: 'national-hunt', name: 'Особенности национальной охоты', ru: [], en: [], movieIds: [40895, 40893] },
   { id: 'scary-movie', name: 'Очень страшное кино', ru: [], en: ['Scary Movie'], movieIds: [5932, 5931] },
-  // The standalone English alias "Jurassic Park" is shared by two catalog entries.
-  { id: 'jurassic-park', name: 'Парк / Мир Юрского периода', ru: ['Парк Юрского периода', 'Мир Юрского периода'], en: ['Jurassic Park / Jurassic World', 'Jurassic World'], movieIds: [7121, 1060, 594554] },
+  { id: 'jurassic-park', name: 'Парк / Мир Юрского периода', ru: ['Парк Юрского периода', 'Мир Юрского периода'], en: ['Jurassic Park / Jurassic World', 'Jurassic Park', 'Jurassic World'], movieIds: [7121, 1060, 594554] },
   { id: 'captain-america', name: 'Первый мститель', ru: ['Капитан Америка'], en: ['Captain America'], movieIds: [160946, 676266, 822708] },
   { id: 'peter-the-great', name: 'Пётр Первый (дилогия Сергея Герасимова)', ru: ['Пётр Первый', 'Пётр I', 'Пётр 1'], en: ['Peter the Great'], movieIds: [42470, 45609] },
   { id: 'petrovka-ogaryova', name: 'Петровка, 38 / Огарёва, 6', ru: [], en: [], movieIds: [42970, 42737] },
@@ -100,5 +99,7 @@ export const franchises = [
   { id: 'problem-child', name: 'Трудный ребёнок', ru: [], en: ['Problem Child'], movieIds: [17696, 12126] },
   { id: 'kill-bill', name: 'Убить Билла', ru: [], en: ['Kill Bill'], movieIds: [2717, 47015] },
   { id: 'resident', name: 'Цикл о резиденте', ru: ['Резидент'], en: [], movieIds: [45888, 44898] },
-  { id: 'ritchie-holmes', name: 'Шерлок Холмс (фильмы Гая Ричи)', ru: ['Шерлок Холмс'], en: ['Sherlock Holmes'], movieIds: [420923, 474953] }
+  { id: 'ritchie-holmes', name: 'Шерлок Холмс (фильмы Гая Ричи)', ru: ['Шерлок Холмс'], en: ['Sherlock Holmes'], movieIds: [420923, 474953] },
+  { id: 'wolverine', name: 'Росомаха', ru: [], en: ['Wolverine'], movieIds: [104904, 807682] },
+  { id: 'kak-by-radio', name: 'Как бы радио', ru: [], en: [], movieIds: [309408, 402979] }
 ];

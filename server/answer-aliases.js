@@ -60,5 +60,12 @@ export const answerAliases = {
   41520: { part: [2, 'Брат'] },
   1109271: { add: ['Чумной доктор'] },
   4419497: { add: ['Конь на троне'] },
-  4489198: { add: ['Пуп Земли'] }
+  4489198: { add: ['Пуп Земли'] },
+  597: { exclude: ['Затерянный мир'] },
+  1060: { exclude: ['Затерянный мир', 'Jurassic Park'] },
+  8244: { exclude: ['The Movie'] },
+  8932: { exclude: ['The Movie'] },
+  397541: { exclude: ['Высокое напряжение'] },
+  602409: { exclude: ['Высокое напряжение'] },
+  1047492: { add: ['From the World of John Wick: Ballerina'] }
 };

@@ -9,6 +9,7 @@
     "catalog:import": "node server/catalog-cli.js import",
     "catalog:stats": "node server/catalog-cli.js stats",
     "catalog:audit": "node server/catalog-cli.js audit",
+    "catalog:franchises": "node server/franchise-review-cli.js",
     "catalog:votes": "node server/kinopoisk-votes-cli.js"
   },
   "dependencies": {

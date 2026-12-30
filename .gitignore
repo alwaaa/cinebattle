@@ -4,4 +4,5 @@
 
 data/*.json
 data/*.tmp
+data/franchise-review.md
 node_modules/

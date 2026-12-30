@@ -428,15 +428,14 @@ input::placeholder { color: var(--muted); }
 .item-card:is(:hover, :focus-within) .item-icon {
   box-shadow: inset 0 1px #ffdcf046, 0 0 19px #ff79c63b;
 }
-.finish, .leaderboard, .rules-screen, .player-dialog {
+.leaderboard, .rules-screen, .player-dialog {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--depth);
 }
-.finish { max-width: 600px; margin: clamp(24px, 6vh, 58px) auto 0; padding: clamp(20px, 6vw, 48px); text-align: center; }
-.finish h1, .leaderboard h1, .rules-screen h1 { margin: 0 0 9px; font-size: clamp(28px, 5vw, 48px); line-height: 1.1; letter-spacing: -.04em; }
+.leaderboard h1, .rules-screen h1 { margin: 0 0 9px; font-size: clamp(28px, 5vw, 48px); line-height: 1.1; letter-spacing: -.04em; }
 .rules-screen {
   max-width: 820px;
   margin: clamp(24px, 6vh, 50px) auto 0;
@@ -459,21 +458,6 @@ input::placeholder { color: var(--muted); }
 .rules-panel h2 { margin: 0 0 7px; color: var(--lavender); font-size: 17px; }
 .rules-panel p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .rules-panel p + p { margin-top: 9px; }
-.final-score { display: grid; gap: 7px; padding: 18px 0; border-block: 1px solid var(--line); }
-.final-score span, .end-stats span { color: var(--muted); font-size: 14px; }
-.final-score strong { font-size: clamp(40px, 10vw, 70px); line-height: 1; color: var(--amber); font-variant-numeric: tabular-nums; }
-.end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
-.end-stats div { display: grid; gap: 6px; }
-.end-stats strong { font-size: 20px; }
-@media (max-width: 500px) {
-  .end-stats { grid-template-columns: 1fr 1fr; }
-  .end-stats div:last-child { grid-column: 1 / -1; }
-}
-#save-status { margin: 0 0 15px; }
-#retry-save { margin-bottom: 10px; }
-.end-rank { font-size: 1.15rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
-.finish .primary, #finish-home { width: 100%; }
-#finish-home { margin-top: 9px; }
 footer {
   padding-bottom: 18px;
   color: var(--muted);

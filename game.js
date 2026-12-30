@@ -492,10 +492,17 @@ function queueFinishedResult(health = state.health) {
 function end(defeatedBy) {
   cancel();
   screen('finish');
-  $('end-title').textContent = defeatedBy || state.health === 0 ? 'Игра окончена' : state.correct === mode.rounds ? 'Идеальное прохождение!' : 'Все раунды пройдены';
+  const won = !defeatedBy && state.health > 0;
+  const [title, accent] = !won ? ['Игра', 'окончена']
+    : state.correct === mode.rounds ? ['Идеальное', 'прохождение!'] : ['Все раунды', 'пройдены'];
+  const heading = $('end-title');
+  heading.classList.toggle('victory', won);
+  heading.querySelector('span').textContent = title;
+  heading.querySelector('em').textContent = accent;
   $('end-description').textContent = defeatedBy ? 'Поражение в битве с боссом «' + defeatedBy + '».'
     : state.health === 0 ? 'Здоровье закончилось. Попробуй ещё раз!' : 'Ты завершил все раунды.';
   $('end-score').textContent = fmt(state.score);
+  $('end-score').style.setProperty('--digits', String(state.score).length);
   $('end-health').textContent = healthLabel();
   $('end-health-stat').hidden = mode === ENDLESS_MODE;
   $('end-rounds-stat').hidden = mode === CLASSIC_MODE;

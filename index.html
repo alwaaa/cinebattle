@@ -20,6 +20,7 @@
         <link rel="stylesheet" href="src/mode-selection.css" />
         <link rel="stylesheet" href="src/player-dialog.css" />
         <link rel="stylesheet" href="src/game-screen.css" />
+        <link rel="stylesheet" href="src/finish.css" />
         <link rel="stylesheet" href="src/inventory.css" />
         <script type="module" src="src/home.js"></script>
         <script type="module" src="game.js"></script>
@@ -356,27 +357,43 @@
                     </form>
                 </div>
             </section>
-            <section id="finish" class="finish" hidden>
-                <p class="eyebrow" id="end-label">Результат</p>
-                <h1 id="end-title">Игра завершена</h1>
-                <p class="lead" id="end-description"></p>
+            <section id="finish" class="finish" aria-labelledby="end-title" hidden>
+                <h1 id="end-title"><span></span> <em></em></h1>
+                <p id="end-description"></p>
                 <div class="final-score">
-                    <span>Набранные очки</span><strong id="end-score">0</strong>
+                    <span>Набранные очки</span>
+                    <div class="score-wreath">
+                        <svg viewBox="0 0 64 110" aria-hidden="true">
+                            <g id="laurel" fill="currentColor">
+                                <path d="M61 108Q-3 83 21 18" fill="none" stroke="currentColor" stroke-width="2"/>
+                                <path d="M20 21Q17 10 31 1Q32 14 20 21Z"/>
+                                <g id="leaf-pair">
+                                    <path d="M0 0Q-13 -6 -11 -21Q1 -14 0 0M0 0Q1 -14 14 -19Q13 -6 0 0"/>
+                                </g>
+                                <use href="#leaf-pair" transform="translate(16 36) rotate(12) scale(.8)"/>
+                                <use href="#leaf-pair" transform="translate(15 52)"/>
+                                <use href="#leaf-pair" transform="translate(18 68) rotate(-17)"/>
+                                <use href="#leaf-pair" transform="translate(26 83) rotate(-34)"/>
+                                <use href="#leaf-pair" transform="translate(39 96) rotate(-52)"/>
+                                <use href="#leaf-pair" transform="translate(54 105) rotate(-66) scale(.9)"/>
+                            </g>
+                        </svg>
+                        <strong id="end-score">0</strong>
+                        <svg viewBox="0 0 64 110" aria-hidden="true"><use href="#laurel"/></svg>
+                    </div>
                 </div>
                 <div class="end-stats">
                     <div id="end-health-stat">
-                        <span>Здоровье</span
-                        ><strong id="end-health">100 / 100</strong>
+                        <strong id="end-health"></strong><span>Здоровье</span>
                     </div>
                     <div id="end-rounds-stat" hidden>
-                        <span>Сыгранные раунды</span><strong id="end-rounds"></strong>
+                        <strong id="end-rounds"></strong><span>Сыгранные раунды</span>
                     </div>
                     <div>
-                        <span>Точные ответы</span
-                        ><strong id="end-correct"></strong>
+                        <strong id="end-correct"></strong><span>Точные ответы</span>
                     </div>
                     <div>
-                        <span>Угаданные франшизы</span><strong id="end-partial"></strong>
+                        <strong id="end-partial"></strong><span>Угаданные франшизы</span>
                     </div>
                 </div>
                 <p id="end-rank" class="end-rank" role="status" hidden></p>
@@ -384,8 +401,13 @@
                 <button id="retry-save" class="quiet" hidden>
                     Повторить сохранение
                 </button>
-                <button id="again" class="primary">Играть ещё раз</button>
-                <button id="finish-home" class="quiet">На главную</button>
+                <div class="finish-actions">
+                    <button id="again" class="primary"><svg class="icon" aria-hidden="true"><use href="#icon-restart"/></svg>Играть ещё раз</button>
+                    <button id="finish-home" class="quiet">
+                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 2l10 9M5 9v12h5v-7h4v7h5V9"/></svg>
+                        На главную
+                    </button>
+                </div>
             </section>
             <section id="leaderboard" class="leaderboard" aria-labelledby="leaderboard-title" hidden>
                 <div class="leaderboard-main">

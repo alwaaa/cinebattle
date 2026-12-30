@@ -1,7 +1,9 @@
 /* The auditorium stays visible throughout the run, including boss battles. */
 :root:has(#game:not([hidden])) {
   scrollbar-gutter: stable;
+}
 
+:root:has(:is(#game, #finish):not([hidden])) {
   & body {
     --nav-height: clamp(58px, 8dvh, 104px);
     --pink: #ff65ab;

@@ -400,6 +400,11 @@ input::placeholder { color: var(--muted); }
   font-size: 19px;
   line-height: 1;
 }
+.item-icon > img {
+  width: 1.3em;
+  height: 1.3em;
+  object-fit: contain;
+}
 .item-icon-parts {
   position: relative;
   display: inline-flex;

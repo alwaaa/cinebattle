@@ -10,10 +10,19 @@ function label(tag, text, className) {
   return node;
 }
 
+const illustratedItems = new Set(['golden_ticket', 'popcorn', 'directors_cut']);
+
 export function itemIcon(item) {
   const composite = Array.isArray(item.icon);
   const node = label('span', composite ? '' : item.icon, 'item-icon');
-  if (composite) {
+  if (illustratedItems.has(item.id)) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.draggable = false;
+    image.onerror = () => { node.textContent = item.icon; };
+    image.src = new URL(`../images/items/${item.id}.png`, import.meta.url).href;
+    node.replaceChildren(image);
+  } else if (composite) {
     const parts = label('span', '', 'item-icon-parts');
     parts.append(...item.icon.map(emoji => label('span', emoji)));
     node.append(parts);

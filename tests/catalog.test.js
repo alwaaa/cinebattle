@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createAppServer } from '../server/index.js';
 import { createKinopoiskClient, importCatalog, mapFilm, mapFrames, verifyFrame } from '../server/kinopoisk.js';
 import { listCatalog, saveMovie, migrateCatalog } from '../server/catalog-store.js';
+import { enrichKinopoiskVotes } from '../server/kinopoisk-votes.js';
 import { createClassicRoundSource, fetchMovies, prepareRounds } from '../src/movie-catalog.js';
 import { apiBase } from '../src/api-base.js';
 import { matchesMovie } from '../rules.js';
@@ -134,6 +135,64 @@ test('request budget, HTTP quota, remaining quota and network retry', async () =
   const offline = mockApi(async () => { throw Error('offline'); });
   await assert.rejects(offline.get('/test'), /network error/);
   assert.equal(offline.requests, 3);
+});
+
+test('import retries and vote lookups consume the same quota before sending each request', async () => {
+  let reserved = 498;
+  const reserveRequest = async () => {
+    if (reserved === 500) return false;
+    reserved++;
+    return true;
+  };
+  const attempts = [];
+  const options = { key: 'test', reserveRequest, intervalMs: 0, wait: async () => {},
+    fetcher: async () => {
+      attempts.push(reserved);
+      throw Error('offline');
+    } };
+  const importer = createKinopoiskClient(options);
+  const votes = createKinopoiskClient({ ...options, maxAttempts: 1 });
+  await assert.rejects(importer.get('/api/v2.2/films'), /Shared 24-hour request budget exhausted/);
+  await assert.rejects(votes.get('/api/v2.2/films/1'), /Shared 24-hour request budget exhausted/);
+  assert.deepEqual(attempts, [499, 500]);
+  assert.equal(importer.requests, 2);
+  assert.equal(votes.requests, 0);
+});
+
+test('vote enrichment writes zero, keeps failed rows pending and skips saved movies on restart', async () => {
+  const movies = new Map(Array.from({ length: 5 }, (_, i) => [i + 1, null]));
+  const failures = new Set();
+  const db = { query: async (sql, [id, value] = []) => {
+    if (sql.includes('AS total')) return { rows: [{ total: 5, filled: [...movies.values()].filter(v => v !== null).length }] };
+    if (sql.includes('SELECT m.id')) {
+      const pending = [...movies.keys()].filter(key => movies.get(key) === null);
+      pending.sort((a, b) => Number(failures.has(a)) - Number(failures.has(b)));
+      return { rows: pending.slice(0, id).map(key => ({ id: key })) };
+    }
+    if (sql.includes('FOR UPDATE')) return { rows: [{ kinopoisk_id: id, title_ru: 'Film ' + id }] };
+    if (sql.startsWith('UPDATE movies')) movies.set(id, value);
+    if (sql.includes('INSERT INTO kinopoisk_vote_failures')) failures.add(id);
+    if (sql.includes('DELETE FROM kinopoisk_vote_failures')) failures.delete(id);
+  } };
+  const attempts = [];
+  let retry = false;
+  const run = () => enrichKinopoiskVotes({ db, budget: 5, log: () => {},
+    api: createKinopoiskClient({ key: 'test', maxAttempts: 1, intervalMs: 0, budget: 5,
+      fetcher: async url => {
+        const id = Number(url.split('/').at(-1));
+        attempts.push(id);
+        if (!retry && id === 4) return json({}, 404);
+        if (!retry && id === 5) throw Error('offline');
+        return json({ kinopoiskId: id, ratingKinopoiskVoteCount: retry ? 1 : [0, 1000000, null][id - 1] });
+      } }) });
+  const first = await run();
+  assert.deepEqual([...movies.values()], [0, 1000000, null, null, null]);
+  assert.deepEqual([first.requests, first.successful, first.failed], [5, 2, 3]);
+  retry = true;
+  const resumed = await run();
+  assert.deepEqual(attempts, [1, 2, 3, 4, 5, 3, 4, 5]);
+  assert.deepEqual([resumed.requests, resumed.successful, resumed.failed], [3, 3, 0]);
+  assert.equal(resumed.filled, 5);
 });
 
 test('exhausted candidate pages trigger narrower ranges without repeat frame requests', async () => {

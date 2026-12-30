@@ -3,16 +3,24 @@ import { movies as legacyMovies } from '../movies.js';
 import { normalize } from '../src/answer-validation.js';
 
 const BASE = 'https://kinopoiskapiunofficial.tech';
-export class ImportStop extends Error {}
+export class ImportStop extends Error {
+  constructor(message, kind = 'fatal') {
+    super(message);
+    this.kind = kind;
+  }
+}
 
-export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fetcher = fetch, wait = sleep }) {
+export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, maxAttempts = 3,
+  reserveRequest, fetcher = fetch, wait = sleep }) {
   let requests = 0, remaining = Infinity, lastRequest = 0;
   return {
     get requests() { return requests; },
     async get(path) {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (requests >= budget || remaining <= 0) throw new ImportStop('Request budget exhausted');
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (requests >= budget) throw new ImportStop('Request budget exhausted', 'limit');
+        if (remaining <= 0) throw new ImportStop('Kinopoisk request budget exhausted (API remaining quota is zero)', 'limit');
         await wait(Math.max(0, lastRequest + intervalMs - Date.now()));
+        if (reserveRequest && !await reserveRequest()) throw new ImportStop('Shared 24-hour request budget exhausted', 'limit');
         requests++;
         remaining--;
         lastRequest = Date.now();
@@ -23,7 +31,7 @@ export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fet
             redirect: 'error', signal: AbortSignal.timeout(15000)
           });
         } catch {
-          if (attempt === 2) throw new ImportStop('Kinopoisk network error after retries');
+          if (attempt + 1 === maxAttempts) throw new ImportStop('Kinopoisk network error', 'film');
           await wait(1000 * (attempt + 1));
           continue;
         }
@@ -34,18 +42,20 @@ export function createKinopoiskClient({ key, budget = 450, intervalMs = 250, fet
         if (response.ok) {
           let data;
           try { data = await response.json(); }
-          catch { throw new ImportStop('Invalid Kinopoisk JSON response'); }
-          if (!object(data)) throw new ImportStop('Unexpected Kinopoisk response');
+          catch { throw new ImportStop('Invalid Kinopoisk JSON response', 'film'); }
+          if (!object(data)) throw new ImportStop('Unexpected Kinopoisk response', 'film');
           return data;
         }
         await response.body?.cancel().catch(() => {});
-        if ([402, 429].includes(response.status)) throw new ImportStop('Kinopoisk quota or rate limit (HTTP ' + response.status + '); retry later');
+        if ([402, 429].includes(response.status)) throw new ImportStop('Kinopoisk quota or rate limit (HTTP ' + response.status + '); retry later', 'limit');
+        if ([401, 403].includes(response.status)) throw new ImportStop('Kinopoisk API key invalid or access denied (HTTP ' + response.status + ')');
         if (response.status === 404) return null;
-        if (response.status >= 500 && attempt < 2) {
+        if (response.status >= 500 && attempt + 1 < maxAttempts) {
           await wait(1000 * (attempt + 1));
           continue;
         }
-        throw new ImportStop('Kinopoisk HTTP ' + response.status);
+        const kind = response.status === 400 || response.status >= 500 ? 'film' : 'fatal';
+        throw new ImportStop('Kinopoisk HTTP ' + response.status, kind);
       }
     }
   };

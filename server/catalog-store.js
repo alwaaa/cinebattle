@@ -4,6 +4,8 @@ import { catalogAnswerAliases } from './catalog-answers.js';
 export async function migrateCatalog(db) {
   const sql = await readFile(new URL('./migrations/001-movie-catalog.sql', import.meta.url), 'utf8');
   await db.query(sql);
+  const votes = await readFile(new URL('./migrations/004-kinopoisk-votes.sql', import.meta.url), 'utf8');
+  await db.query(votes);
 }
 
 export async function listCatalog(db, { includeInactive = false } = {}) {

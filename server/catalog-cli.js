@@ -2,6 +2,7 @@ import pg from 'pg';
 import { loadLocalEnv } from './env.js';
 import { catalogStats, importedIds, existingMovieIds, listCatalog, migrateCatalog, saveMovie } from './catalog-store.js';
 import { createKinopoiskClient, importCatalog } from './kinopoisk.js';
+import { reserveKinopoiskRequest } from './kinopoisk-quota.js';
 import { auditAnswers } from './answer-audit.js';
 
 function parseOptions(args) {
@@ -48,7 +49,8 @@ async function main() {
       await migrateCatalog(db);
       console.log('Catalog migration complete');
     } else if (command === 'import') {
-      const api = createKinopoiskClient({ key: process.env.KINOPOISK_API_KEY, ...options });
+      const api = createKinopoiskClient({ key: process.env.KINOPOISK_API_KEY, ...options,
+        reserveRequest: () => reserveKinopoiskRequest(db) });
       const ids = await importedIds(db);
       const existingIds = await existingMovieIds(db);
       const stats = await importCatalog({ api, ids, existingIds, save: (movie, frames) => saveMovie(db, movie, frames, options.target), ...options });

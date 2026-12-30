@@ -10,7 +10,9 @@ function label(tag, text, className) {
   return node;
 }
 
-const illustratedItems = new Set(['golden_ticket', 'popcorn', 'directors_cut', 'devils_deal']);
+const illustratedItems = new Set([
+  'golden_ticket', 'popcorn', 'directors_cut', 'devils_deal', 'race_against_time',
+]);
 
 export function itemIcon(item) {
   const composite = Array.isArray(item.icon);

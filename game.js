@@ -1,7 +1,7 @@
 import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
-import { createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs } from './rules.js';
+import { RULES, createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs, roundOutcome } from './rules.js';
 import { planRound } from './src/boss-config.js';
 import { createBossBattle } from './src/boss-battle.js';
 import { showBossIntro, renderBossHud, showVictory, closeBossScreen } from './src/boss-screen.js';
@@ -29,16 +29,17 @@ function enableAudio() {
   }
 }
 
-function playFeedback(correct) {
+function playFeedback(outcome) {
   if (audio?.state !== 'running') return;
-  const notes = correct ? [523.25, 659.25, 783.99] : [392, 311.13];
-  const duration = correct ? 0.14 : 0.19;
+  const correct = outcome === 'correct', partial = outcome === 'partial';
+  const notes = partial ? [440, 554.37] : correct ? [523.25, 659.25, 783.99] : [392, 311.13];
+  const duration = partial ? 0.12 : correct ? 0.14 : 0.19;
   const now = audio.currentTime;
   notes.forEach((frequency, index) => {
     const start = now + index * 0.085;
     const tone = audio.createOscillator();
     const gain = audio.createGain();
-    tone.type = correct ? 'sine' : 'triangle';
+    tone.type = correct || partial ? 'sine' : 'triangle';
     tone.frequency.value = frequency;
     gain.gain.setValueAtTime(0.001, start);
     gain.gain.exponentialRampToValueAtTime(0.12, start + 0.015);
@@ -53,6 +54,8 @@ function playFeedback(correct) {
 const $ = id => document.getElementById(id);
 const timerRow = $('time-row');
 const fmt = new Intl.NumberFormat('ru-RU').format;
+const partialPercent = fmt(RULES.partialAnswerMultiplier * 100) + '%';
+$('partial-percent').textContent = partialPercent;
 const timeLabel = $('time');
 const timeFill = $('time-fill');
 const timeTrack = $('time-track');
@@ -139,11 +142,12 @@ function hud() {
 }
 function paintDots() {
   if (!results) return;
+  const labels = { good: ': верно', partial: ': франшиза угадана', bad: ': ошибка', skipped: ': пропущен' };
   $('dots').replaceChildren(...Array.from({ length: mode.rounds }, (_, i) => {
     const dot = document.createElement('span');
     const active = phase !== 'feedback' && i === completedRounds;
     dot.className = 'dot ' + (results[i] ?? (active ? 'active' : ''));
-    dot.title = 'Раунд ' + (i + 1) + (results[i] === 'good' ? ': верно' : results[i] === 'bad' ? ': ошибка' : results[i] === 'skipped' ? ': пропущен' : '');
+    dot.title = 'Раунд ' + (i + 1) + (labels[results[i]] ?? '');
     return dot;
   }));
 }
@@ -160,7 +164,7 @@ function tick(now) {
   if (phase !== 'active') return;
   const elapsed = Math.max(0, now - startedAt);
   paintTime(Math.max(0, durationMs - elapsed));
-  if (elapsed >= durationMs) settle(false, elapsed);
+  if (elapsed >= durationMs) settle('timeout', elapsed);
   else raf = requestAnimationFrame(tick);
 }
 async function start(selectedMode, createRoundSource) {
@@ -339,6 +343,8 @@ function finishBattle(outcome, loss) {
   phase = 'feedback';
   runHistory.recordBoss(fight);
   completedRounds++;
+  if (fight.reward) state = fight.reward.state;
+  state = { ...state, correct: state.correct + fight.battle.correct, partial: state.partial + fight.battle.partial };
   if (fight.battle.status === 'lost') {
     // The leaderboard uses zero terminal HP for all endless defeats.
     queueFinishedResult(0);
@@ -347,9 +353,8 @@ function finishBattle(outcome, loss) {
     showFeedback('bad', outcome, [healthFeedback(-loss)], true);
     return;
   }
-  state = fight.reward.state;
   hud();
-  showVictory(fight.reward, currentRound);
+  showVictory(fight.reward, currentRound, outcome === 'partial' ? loss : undefined);
   fight = null;
   afterFeedback(() => {
     closeBossScreen();
@@ -358,46 +363,47 @@ function finishBattle(outcome, loss) {
 }
 function settleBoss(outcome, elapsed) {
   const { correct, loss, blocked } = fight.answer(outcome, elapsed);
-  if (outcome !== 'skip') playFeedback(correct);
+  const partial = outcome === 'partial';
+  if (outcome !== 'skip') playFeedback(outcome);
   if (fight.battle.status !== 'ready') return finishBattle(outcome, loss);
   hud();
-  const detail = blocked ? 'Репетиция защитила от ошибки' : (correct ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
-  showFeedback(correct ? 'good' : 'bad', outcome, [detail]);
+  const detail = blocked ? 'Репетиция защитила от ошибки' : (correct || partial ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
+  showFeedback(partial ? 'partial' : correct ? 'good' : 'bad', outcome, [detail]);
   afterFeedback(nextQuestion);
 }
-function settle(correct, elapsed, skipped = false) {
+function settle(classification, elapsed) {
   if (phase !== 'active') return;
   phase = 'feedback';
   cancelAnimationFrame(raf);
   setAnswerEnabled(false);
-  const timeout = elapsed >= durationMs;
-  skipped &&= !timeout;
-  const answer = timeout ? 'timeout' : skipped ? 'skip' : correct ? 'correct' : 'mistake';
+  const answer = roundOutcome(classification, elapsed, durationMs);
+  const skipped = answer === 'skip', partial = answer === 'partial';
   paintTime(Math.max(0, durationMs - elapsed));
   if (fight) return settleBoss(answer, elapsed);
   const previousHealth = state.health;
   const contract = state.events.contract;
-  const result = resolveRound(state, !skipped && correct, elapsed, durationMs, {
-    roundNumber: completedRounds + 1, mode, outcome: answer
+  const result = resolveRound(state, answer, elapsed, durationMs, {
+    roundNumber: completedRounds + 1, mode
   });
   const { valid, earned, damageFeedback, ...nextState } = result;
   state = nextState;
   runHistory.record(state.inventory.previousRound.outcome, elapsed, selectedItemId);
   selectedItemId = undefined;
-  const outcome = skipped ? 'skipped' : valid ? 'good' : 'bad';
+  const outcome = skipped ? 'skipped' : partial ? 'partial' : valid ? 'good' : 'bad';
   if (results) results[completedRounds] = outcome;
   completedRounds++;
   const finished = isRunFinished(state.health, completedRounds, mode);
-  const showGameOver = state.health === 0 || (finished && !valid);
+  const showGameOver = state.health === 0 || (finished && !valid && !partial);
   if (finished) queueFinishedResult();
-  if (!skipped) playFeedback(valid);
+  if (!skipped) playFeedback(answer);
   hud();
   paintDots();
-  if (!valid || previousHealth > state.health) showHealthLoss(previousHealth, state.health);
+  if ((!valid && !partial) || previousHealth > state.health) showHealthLoss(previousHealth, state.health);
   const tone = showGameOver && !valid ? 'bad' : outcome;
   const healthChange = state.health - previousHealth;
   const details = [];
-  if (valid) details.push('+' + fmt(earned) + ' очков');
+  if (valid || partial) details.push('+' + fmt(earned) + ' очков');
+  if (partial) details.push(partialPercent);
   if (contract && !state.events.contract) {
     const notice = document.createElement('strong');
     notice.className = valid ? 'feedback-health-gain' : 'feedback-health-loss';
@@ -433,7 +439,7 @@ function showFeedback(tone, answer, details, showGameOver = false) {
   title.className = 'feedback-title';
   title.textContent = currentRound.title;
   const status = {
-    correct: 'Верно!', mistake: 'Неверно!', timeout: 'Время вышло!',
+    correct: 'Верно!', partial: 'Франшиза угадана!', mistake: 'Неверно!', timeout: 'Время вышло!',
     skip: fight ? 'Вопрос пропущен.' : 'Раунд пропущен.'
   }[answer];
   feedback.replaceChildren(status + ' ', title, ' (' + currentRound.year + ')');
@@ -495,16 +501,17 @@ function end(defeatedBy) {
   $('end-rounds-stat').hidden = mode === CLASSIC_MODE;
   $('end-rounds').textContent = fmt(completedRounds);
   $('end-correct').textContent = mode === CLASSIC_MODE ? state.correct + ' / ' + mode.rounds : fmt(state.correct);
+  $('end-partial').textContent = fmt(state.partial);
   $('again').focus();
 }
 $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
   if (phase !== 'active' || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
-  settle(currentRound.acceptsAnswer($('answer').value), elapsed);
+  settle(currentRound.classifyAnswer($('answer').value), elapsed);
 });
 $('skip').addEventListener('click', () => {
-  if (phase === 'active') settle(false, performance.now() - startedAt, true);
+  if (phase === 'active') settle('skip', performance.now() - startedAt);
 });
 const askPlayer = createPlayerDialog();
 const askMode = createModeSelection($('mode-dialog'));

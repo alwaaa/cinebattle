@@ -1,6 +1,13 @@
 // Keyed by Kinopoisk ID. Keep verified spellings, subtitles and part numbers here
 // so that re-imports do not overwrite them. Exclusions also cover existing rows.
 export const answerAliases = {
+  299: { add: ['Перезагрузка'], part: [2, 'Матрица', 'The Matrix', 'Matrix'] },
+  316: { part: [3, 'Матрица', 'The Matrix', 'Matrix'] },
+  5928: { part: [2, 'Один дома', 'Home Alone'] },
+  5619: {
+    add: ['Месть ситхов', 'Revenge of the Sith', 'Звёздные войны Эпизод III', 'Star Wars Episode III'],
+    part: [3, 'Звёздные войны', 'Star Wars']
+  },
   301: { part: [1, 'Матрица', 'The Matrix', 'Matrix'] },
   322: {
     add: ['Узник Азкабана', 'Prisoner of Azkaban', 'The Prisoner of Azkaban'],

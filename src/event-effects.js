@@ -1,5 +1,5 @@
 // Only ordinary answers advance these effects. Boss questions have their own clock.
-export function finishEventEffects(state, valid) {
+export function finishEventEffects(state, outcome) {
   const { contract, horror } = state.events ?? {};
   if (!contract && !horror) return state;
   const events = { ...state.events };
@@ -8,8 +8,8 @@ export function finishEventEffects(state, valid) {
     if (horror.left === 1) delete events.horror;
     else events.horror = { ...horror, left: horror.left - 1 };
   }
-  if (contract) {
-    if (!valid) {
+  if (contract && outcome !== 'partial') {
+    if (outcome !== 'correct') {
       health = Math.max(0, health - contract.penalty);
       delete events.contract;
     } else if (contract.progress + 1 === contract.target) {

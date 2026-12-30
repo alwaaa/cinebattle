@@ -1,4 +1,5 @@
 // [outcome, elapsedMs, rewardItemId?] or ['boss', bossId, [[outcome, elapsedMs], ...]].
+export const ROUND_OUTCOMES = Object.freeze(['correct', 'partial', 'mistake', 'skip', 'timeout']);
 // Bound replay work even though endless games have no round limit.
 export const MAX_RECORDED_ROUNDS = 4096;
 export const MAX_RESULT_ITEMS = 4096;

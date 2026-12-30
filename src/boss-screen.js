@@ -1,3 +1,5 @@
+import { partialBossDamage } from './boss-config.js';
+
 const $ = id => document.getElementById(id);
 const fmt = new Intl.NumberFormat('ru-RU').format;
 const hp = value => fmt(value) + ' HP';
@@ -11,6 +13,7 @@ export function showBossIntro(config, roundNumber, rehearsal) {
   $('boss-max-hp').textContent = hp(config.bossMaxHp);
   $('boss-seconds').textContent = fmt(config.questionMs / 1000) + ' с';
   $('boss-hit').textContent = hp(config.damageToBoss + (rehearsal?.attack ?? 0));
+  $('boss-partial-hit').textContent = hp(partialBossDamage(config));
   $('player-hit').textContent = hp(config.damageToPlayer);
   $('boss-points').textContent = '+' + fmt(config.points) + ' очков';
   $('boss-heal').textContent = fmt(config.healFraction * 100) + '%';
@@ -37,7 +40,7 @@ export function renderBossHud({ config, battle }, score, upcoming) {
   gauge('rival', battle.bossHp, battle.bossMaxHp);
 }
 
-export function showVictory({ points, heal }, movie) {
+export function showVictory({ points, heal }, movie, partialLoss) {
   const title = document.createElement('strong');
   title.className = 'feedback-title';
   title.textContent = 'Босс побеждён!';
@@ -45,8 +48,9 @@ export function showVictory({ points, heal }, movie) {
   prize.className = 'victory-points';
   prize.textContent = '+' + fmt(points) + ' очков';
   $('round-view').hidden = false;
-  $('round-result').className = 'round-result good';
-  $('feedback').replaceChildren(movie ? movie.title + ' (' + movie.year + ')' : '',
+  $('round-result').className = partialLoss === undefined ? 'round-result good' : 'round-result partial';
+  const hit = partialLoss === undefined ? '' : 'Франшиза угадана! Босс −' + hp(partialLoss) + ' · ';
+  $('feedback').replaceChildren(hit, movie ? movie.title + ' (' + movie.year + ')' : '',
     title, prize, '+' + hp(heal) + ' к здоровью в забеге');
   $('feedback').scrollIntoView({ block: 'nearest' });
 }

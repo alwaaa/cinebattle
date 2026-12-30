@@ -17,6 +17,23 @@ function memoryStorage() {
 const result = digit => ({ id: digit.repeat(32), anonymous: false, nickname: 'Кино', score: 100, health: 80 });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test('ordinary and boss partial outcomes survive offline reload and retry', async () => {
+  const storage = memoryStorage();
+  const entry = { ...result('b'), historyVersion: 3, eventSeed: 0, eventHistory: [],
+    roundHistory: [['partial', 100, 'oscar'], ['boss', 'davel', [['partial', 200]]]] };
+  createResultQueue({ pending: createPendingResults(() => storage), online: () => false }).add(entry);
+  const sent = [];
+  const queue = createResultQueue({ pending: createPendingResults(() => storage), retryDelays: [],
+    send: async body => {
+      sent.push(body);
+      return { status: sent.length === 1 ? 'retry' : 'saved' };
+    } });
+  await queue.resume();
+  await queue.resume();
+  assert.deepEqual(sent, [entry, entry]);
+  assert.equal(storage.length, 0);
+});
+
 test('offline runs survive reload, and saving one result leaves the others intact', async () => {
   const storage = memoryStorage();
   const pending = createPendingResults(() => storage);

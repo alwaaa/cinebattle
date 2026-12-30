@@ -8,11 +8,16 @@ export const DAVEL = Object.freeze({
   playerStartHp: 100,
   playerMaxHp: 100,
   damageToBoss: 20,
+  partialDamageMultiplier: 0.5,
   damageToPlayer: 20,
   questionMs: 10000,
   points: 50000,
   healFraction: 0.5
 });
+
+export function partialBossDamage(config) {
+  return Math.round(config.damageToBoss * config.partialDamageMultiplier);
+}
 
 // First matching rule wins. Put specific rounds before recurring encounters.
 export const BOSS_SCHEDULE = {

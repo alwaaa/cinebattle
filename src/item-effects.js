@@ -109,7 +109,8 @@ const events = {
       streakAwardHundredths(result, value, count, { inventory }, item) {
         result.permanentScore += (inventory.progress?.[item.id]?.bonusHundredths ?? 0) / 100;
       },
-      correctCycleFactor(result, value, count, { inventory }, item) {
+      correctCycleFactor(result, value, count, { inventory, outcome }, item) {
+        if (outcome === 'partial') return;
         const answers = inventory.progress?.[item.id]?.answers ?? 0;
         if (answers + 1 === item.effects.correctInterval) {
           result.cycleScoreFactor = (result.cycleScoreFactor ?? 1) * value;
@@ -131,7 +132,7 @@ const events = {
       },
       previousFailureScore(result, value, count, context) {
         const previous = previousRound(context);
-        if (previous && previous.outcome !== 'correct') result.otherScore += value * count;
+        if (previous && ['mistake', 'timeout', 'skip'].includes(previous.outcome)) result.otherScore += value * count;
       },
       fastScore(result, value, count, { elapsedMs }, item) {
         if (elapsedMs < item.effects.thresholdMs) result.fastScore += value * count;

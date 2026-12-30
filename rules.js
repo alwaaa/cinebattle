@@ -6,11 +6,11 @@ export { normalize, matchesMovie } from './src/answer-validation.js';
 
 export const RULES = Object.freeze({
   rounds: CLASSIC_MODE.rounds, roundMs: 15000, maxHealth: 100, penalty: 20, maxPoints: 5000,
-  rewardEvery: CLASSIC_MODE.rewardEvery, rewardChoices: 3
+  rewardEvery: CLASSIC_MODE.rewardEvery, rewardChoices: 3, partialAnswerMultiplier: 0.5
 });
 
 export function createRun() {
-  return { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, inventory: createInventory(), events: {} };
+  return { score: 0, health: RULES.maxHealth, maxHealth: RULES.maxHealth, correct: 0, partial: 0, inventory: createInventory(), events: {} };
 }
 
 export function isRewardRound(completedRounds, totalRounds = RULES.rounds, rewardEvery = RULES.rewardEvery) {
@@ -113,26 +113,46 @@ function scoreFor(baseScore, mods, cycleScoreFactor = mods.cycleScoreFactor ?? 1
     mods.fastScore * mods.lowHealthScore * mods.otherScore * mods.scoreFactor * cycleScoreFactor / 100);
 }
 
-export function resolveRound(state, correct, elapsedMs, durationMs, context = {}) {
+// Keep the existing wire names and the boolean interface used by older callers.
+export function roundOutcome(answer, elapsedMs, durationMs) {
+  if (elapsedMs >= durationMs) return 'timeout';
+  if (!Number.isFinite(elapsedMs)) return 'mistake';
+  if (answer === true || answer === 'exact' || answer === 'correct') return 'correct';
+  if (answer === 'partial' || answer === 'skip') return answer;
+  return 'mistake';
+}
+
+export function resolveRound(state, answer, elapsedMs, durationMs, context = {}) {
   const eventContext = { ...context, state, elapsedMs };
   if (durationMs === undefined) durationMs = roundDurationMs(state.inventory, eventContext);
-  const valid = Boolean(correct && Number.isFinite(elapsedMs) && elapsedMs < durationMs);
-  eventContext.outcome = valid ? 'correct' : elapsedMs >= durationMs ? 'timeout' : context.outcome === 'skip' ? 'skip' : 'mistake';
-  if (!valid) {
+  const outcome = roundOutcome(answer === false ? context.outcome : answer, elapsedMs, durationMs);
+  eventContext.outcome = outcome;
+  const valid = outcome === 'correct', partial = outcome === 'partial';
+  if (!valid && !partial) {
     const { state: next, damageFeedback } = resolveMistake(state, eventContext);
-    return { ...finishEventEffects(next, valid), earned: 0, valid, ...(damageFeedback && { damageFeedback }) };
+    return { ...finishEventEffects(next, outcome), earned: 0, valid, ...(damageFeedback && { damageFeedback }) };
   }
   // Extra time keeps the existing minimum reward after the original time limit.
   const baseScore = elapsedMs < RULES.roundMs ? pointsForElapsed(elapsedMs) : 1;
   const { inventory } = state;
-  const resolved = inventory ? resolveCorrect(state, baseScore, eventContext) : { ...state, earned: baseScore };
-  return finishEventEffects({ ...resolved, score: state.score + resolved.earned, correct: state.correct + 1, valid }, valid);
+  const points = baseScore * (state.events?.horror?.factor ?? 1) * (partial ? RULES.partialAnswerMultiplier : 1);
+  const earned = inventory ? scoreFor(points, scoreModifiers(inventory, state.health, elapsedMs, eventContext)) : Math.round(points);
+  const scored = { ...state, earned, score: state.score + earned, valid };
+  if (partial) {
+    scored.partial = (state.partial ?? 0) + 1;
+    if (inventory) {
+      const roundNumber = context.roundNumber ?? (inventory.previousRound?.roundNumber ?? 0) + 1;
+      scored.inventory = { ...inventory, nextRoundTimeBonusMs: 0, previousRound: { roundNumber, elapsedMs, outcome: 'partial' } };
+    }
+  } else {
+    scored.correct++;
+    if (inventory) Object.assign(scored, resolveCorrect(state, earned, eventContext));
+  }
+  return finishEventEffects(scored, outcome);
 }
 
-function resolveCorrect(state, baseScore, context) {
+function resolveCorrect(state, earned, context) {
   const { inventory, health, maxHealth } = state;
-  const earned = scoreFor(baseScore * (state.events?.horror?.factor ?? 1),
-    scoreModifiers(inventory, health, context.elapsedMs, context));
   const answer = recordCorrectAnswer(inventory, { ...context, earned });
   // Apply healing and the cost of the same answer together, then cap at maximum HP.
   const healed = { ...state, health: health + answer.heal };
@@ -140,12 +160,12 @@ function resolveCorrect(state, baseScore, context) {
     ...context, state: healed, baseDamage: answer.damage, damageSource: 'correct'
   }) : { inventory: answer.inventory, health: healed.health };
   return {
-    ...state, health: Math.min(maxHealth, damage.health), inventory: damage.inventory, earned,
+    health: Math.min(maxHealth, damage.health), inventory: damage.inventory,
     ...(damage.survived && { damageFeedback: { survived: true } })
   };
 }
 export function skipRound(state, context = {}) {
-  return finishEventEffects(resolveMistake(state, { ...context, outcome: 'skip' }).state, false);
+  return finishEventEffects(resolveMistake(state, { ...context, outcome: 'skip' }).state, 'skip');
 }
 
 function resolveMistake(state, context) {

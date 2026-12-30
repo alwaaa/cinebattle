@@ -1,4 +1,5 @@
 import { typoLimits } from './answer-config.js';
+import { franchises } from './franchises.js';
 
 // Keep operators that distinguish numeric titles such as 1+1 and 1-1.
 const titleTokens = /[\p{L}\p{M}\p{N}]+|[+×÷=]|(?<=\p{Nd})\s*[-−–—:.,/]\s*(?=\p{Nd})/gu;
@@ -11,8 +12,26 @@ export function normalize(value) {
   return tokens.map(token => token.trim().replace(/[−–—]/g, '-')).join(' ');
 }
 
+const franchiseNames = new Map();
+const officialAliases = new Map();
+for (const { name, ru, en, movieIds, exactAliases } of franchises) {
+  const names = new Set([name, ...ru, ...en].map(normalize));
+  for (const id of movieIds) {
+    franchiseNames.set(id, names);
+    if (exactAliases?.[id]) officialAliases.set(id, new Set(exactAliases[id].map(normalize)));
+  }
+}
+
 export function movieTitles(movie) {
-  return new Set([movie.title, ...(movie.aliases ?? [])].map(normalize).filter(Boolean));
+  const titles = new Set([movie.title, ...(movie.aliases ?? [])].map(normalize).filter(Boolean));
+  const names = franchiseNames.get(movie.kinopoiskId);
+  // Filter stale bare aliases before indexing years and typo candidates too.
+  if (names && !names.has(normalize(movie.title))) {
+    for (const name of names) {
+      if (!officialAliases.get(movie.kinopoiskId)?.has(name)) titles.delete(name);
+    }
+  }
+  return titles;
 }
 
 const maxErrors = Math.max(...typoLimits.map(rule => rule.errors));
@@ -98,17 +117,28 @@ export function createAnswerIndex(movies) {
     return owners;
   }
 
-  return {
-    matches(value, movie) {
-      const input = normalize(value);
-      if (!input) return false;
-      const exactOwners = exact.get(input);
-      if (exactOwners) {
-        return exactOwners.has(movie) && (exactOwners.size === 1 || input === normalize(movie.title));
+  function classify(value, movie) {
+    const input = normalize(value);
+    if (!input) return 'incorrect';
+    const owners = exact.get(input);
+    if (owners?.has(movie) && (owners.size === 1 || input === normalize(movie.title))) return 'exact';
+    // A standalone franchise can also be the first film's title.
+    const names = franchiseNames.get(movie.kinopoiskId);
+    if (names?.has(input)) return 'partial';
+    if (owners) return 'incorrect';
+    // Don't turn an attached Roman installment number into a typo of the original.
+    if (names) {
+      for (const name of names) {
+        if (input.startsWith(name) && romanNumber.test(input.slice(name.length))) return 'incorrect';
       }
-      const owners = typoOwners(input);
-      return owners.size === 1 && owners.has(movie);
-    },
+    }
+    const candidates = typoOwners(input);
+    return candidates.size === 1 && candidates.has(movie) ? 'exact' : 'incorrect';
+  }
+
+  return {
+    classify,
+    matches: (value, movie) => classify(value, movie) === 'exact',
     exact,
     typoOwners
   };

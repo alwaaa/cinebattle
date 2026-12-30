@@ -88,6 +88,7 @@ function playableFilms(catalog) {
   const answers = createAnswerIndex(movies);
   return movies.map(movie => ({
     ...movie,
+    classifyAnswer: value => answers.classify(value, movie),
     acceptsAnswer: value => answers.matches(value, movie)
   }));
 }

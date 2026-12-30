@@ -308,6 +308,12 @@
   box-shadow: 0 8px 40px #000a, 0 0 24px #ff266738;
 }
 
+.round-result.partial:has(#feedback:not(:empty)) {
+  border-color: #ffc252ce;
+  box-shadow: 0 8px 40px #000a, 0 0 24px #ffaa3338;
+}
+.partial .feedback-title { text-shadow: 0 0 14px #ffae404d; }
+
 .timer-row, .time-display, .answer-heading, .round-dots {
   display: flex;
   align-items: center;
@@ -343,6 +349,7 @@
 .dot { height: .33em; width: .68em; background: #593044; border-radius: 6px; }
 .dot.active { background: var(--pink); box-shadow: 0 0 8px #ff3d9170; }
 .dot.good { background: var(--green); }
+.dot.partial { background: var(--amber); }
 .dot.bad { background: var(--red); }
 .dot.skipped { background: var(--muted); }
 .answer-row {

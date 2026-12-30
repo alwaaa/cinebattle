@@ -225,6 +225,7 @@ input::placeholder { color: var(--muted); }
   animation: feedback-in var(--speed) ease-out;
 }
 .round-result.good, .feedback-health-gain { color: var(--green); }
+.round-result.partial { color: #ffd26b; }
 .round-result.bad, .feedback-health-loss { color: var(--red); }
 #feedback {
   width: 100%;
@@ -461,9 +462,13 @@ input::placeholder { color: var(--muted); }
 .final-score { display: grid; gap: 7px; padding: 18px 0; border-block: 1px solid var(--line); }
 .final-score span, .end-stats span { color: var(--muted); font-size: 14px; }
 .final-score strong { font-size: clamp(40px, 10vw, 70px); line-height: 1; color: var(--amber); font-variant-numeric: tabular-nums; }
-.end-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0; }
+.end-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 20px 0; }
 .end-stats div { display: grid; gap: 6px; }
 .end-stats strong { font-size: 20px; }
+@media (max-width: 500px) {
+  .end-stats { grid-template-columns: 1fr 1fr; }
+  .end-stats div:last-child { grid-column: 1 / -1; }
+}
 #save-status { margin: 0 0 15px; }
 #retry-save { margin-bottom: 10px; }
 .end-rank { font-size: 1.15rem; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }

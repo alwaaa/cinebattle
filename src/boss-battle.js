@@ -1,5 +1,7 @@
 import { inventoryEntries } from './inventory.js';
 import { clearRehearsal } from './event-effects.js';
+import { partialBossDamage } from './boss-config.js';
+import { ROUND_OUTCOMES } from './run-history.js';
 
 // Hooks only see the fight, never the main run or its inventory.
 function applyEffects(battle, event, data = {}) {
@@ -32,7 +34,7 @@ export function createBossBattle(config, roundNumber, run, entries = inventoryEn
     bossId: config.id, roundNumber, status: 'ready',
     bossHp: config.bossMaxHp, bossMaxHp: config.bossMaxHp,
     playerHp: config.playerStartHp, playerMaxHp: config.playerMaxHp,
-    correct: 0, wrong: 0, question: 0,
+    correct: 0, partial: 0, wrong: 0, question: 0,
     effects: entries.map(({ item, count }) => ({ id: item.id, hooks: item.bossEffects, count })),
     modifiers: {}, charges: {}, rehearsal: { ...run.events?.rehearsal }
   };
@@ -66,13 +68,19 @@ export function createBossBattle(config, roundNumber, run, entries = inventoryEn
     },
     answer(outcome, elapsedMs) {
       if (battle.status !== 'active' || !Number.isFinite(elapsedMs) || elapsedMs < 0 ||
-          !['correct', 'mistake', 'skip', 'timeout'].includes(outcome) ||
+          !ROUND_OUTCOMES.includes(outcome) ||
           (elapsedMs >= config.questionMs) !== (outcome === 'timeout')) return false;
       battle.status = 'ready';
       // Use whole milliseconds in both hooks and the compact server replay.
       elapsedMs = Math.floor(elapsedMs);
       questions.push([outcome, elapsedMs]);
       const correct = outcome === 'correct';
+      if (outcome === 'partial') {
+        battle.partial++;
+        const loss = damage(battle, 'boss', partialBossDamage(config));
+        checkEnd();
+        return { correct, loss };
+      }
       if (!correct && battle.rehearsal.defense) {
         delete battle.rehearsal.defense;
         return { correct, loss: 0, blocked: true };

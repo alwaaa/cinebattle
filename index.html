@@ -173,7 +173,8 @@
                     </section>
                     <section class="rules-panel">
                         <h2>Очки и здоровье</h2>
-                        <p>Чем быстрее верный ответ, тем больше очков. Ты начинаешь со 100 HP. Ошибка, пропуск или истечение времени обычно отнимают 20 HP. При 0 HP партия заканчивается в обоих режимах.</p>
+                        <p>Чем быстрее верный ответ, тем больше очков. Если помнишь только франшизу, введи её название. За угаданную франшизу получишь <span id="partial-percent"></span> очков без потери HP. Неверная часть считается ошибкой.</p>
+                        <p>Ты начинаешь со 100 HP. Ошибка, пропуск или истечение времени обычно отнимают 20 HP. При 0 HP партия заканчивается в обоих режимах.</p>
                     </section>
                     <section class="rules-panel rules-panel-items">
                         <h2>Предметы</h2>
@@ -195,7 +196,7 @@
                         <div>Здоровье босса<strong id="boss-max-hp"></strong></div>
                     </div>
                     <div class="boss-rules">
-                        <p>Верный ответ отнимает у босса <strong id="boss-hit"></strong>.</p>
+                        <p>Точный ответ отнимает у босса <strong id="boss-hit"></strong>, угаданная франшиза — <strong id="boss-partial-hit"></strong>.</p>
                         <p>Ошибка, пропуск или тайм-аут отнимают у тебя <strong id="player-hit"></strong>.</p>
                         <p>Обычные предметы <strong>не действуют</strong>. <strong>Поражение завершает забег.</strong></p>
                     </div>
@@ -371,8 +372,11 @@
                         <span>Сыгранные раунды</span><strong id="end-rounds"></strong>
                     </div>
                     <div>
-                        <span>Верные ответы</span
+                        <span>Точные ответы</span
                         ><strong id="end-correct"></strong>
+                    </div>
+                    <div>
+                        <span>Угаданные франшизы</span><strong id="end-partial"></strong>
                     </div>
                 </div>
                 <p id="end-rank" class="end-rank" role="status" hidden></p>

@@ -7,7 +7,7 @@ import { planRound } from '../src/boss-config.js';
 import { createBossBattle } from '../src/boss-battle.js';
 import { eligibleItems } from '../src/items.js';
 import { acquireItem } from '../src/inventory.js';
-import { BOSS_HISTORY_VERSION, EVENT_HISTORY_VERSION, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS } from '../src/run-history.js';
+import { BOSS_HISTORY_VERSION, EVENT_HISTORY_VERSION, MAX_RECORDED_ROUNDS, MAX_RESULT_ITEMS, ROUND_OUTCOMES } from '../src/run-history.js';
 import { createEventManager, EVENT_INTERVAL } from '../src/event-manager.js';
 
 const maxClassicScore = maxRunScore(CLASSIC_MODE);
@@ -72,9 +72,9 @@ function validateHistory(input, mode) {
       continue;
     }
     if (round.length !== (hasReward ? 3 : 2) ||
-        !['correct', 'mistake', 'skip', 'timeout'].includes(outcome) ||
+        !ROUND_OUTCOMES.includes(outcome) ||
         !Number.isFinite(elapsedMs) || elapsedMs < 0) invalid();
-    state = resolveRound(state, outcome === 'correct', elapsedMs, undefined, { ...context, outcome });
+    state = resolveRound(state, outcome, elapsedMs, undefined, context);
     if (state.inventory.previousRound.outcome !== outcome) invalid();
   }
   if (!isRunFinished(state.health, completedRounds, mode) ||

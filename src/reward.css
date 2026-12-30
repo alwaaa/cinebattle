@@ -12,11 +12,11 @@
   gap: 0 clamp(16px, 2.6cqi, 28px);
 }
 
-:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="healing"] { --neon: #00e5b0; }
-:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="defense"] { --neon: #b65cff; }
-:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="risk"] { --neon: #ff3478; }
-:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="score"] { --neon: #ffbd38; }
-:is(.item-ticket, .inventory-button, .inventory-description)[data-theme="time"] { --neon: #38cfff; }
+:is(.item-ticket, .item-catalog-card, .inventory-button, .inventory-description)[data-theme="healing"] { --neon: #00e5b0; }
+:is(.item-ticket, .item-catalog-card, .inventory-button, .inventory-description)[data-theme="defense"] { --neon: #b65cff; }
+:is(.item-ticket, .item-catalog-card, .inventory-button, .inventory-description)[data-theme="risk"] { --neon: #ff3478; }
+:is(.item-ticket, .item-catalog-card, .inventory-button, .inventory-description)[data-theme="score"] { --neon: #ffbd38; }
+:is(.item-ticket, .item-catalog-card, .inventory-button, .inventory-description)[data-theme="time"] { --neon: #38cfff; }
 .item-ticket {
   --neon: #b489e9;
   --edge: color-mix(in srgb, var(--neon) 84%, white);

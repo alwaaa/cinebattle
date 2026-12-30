@@ -51,14 +51,14 @@ const rewardEffects = {
 function itemStatuses({ effects }) {
   const charges = itemCharges(effects);
   const statuses = effects.instant
-    ? [['Сразу', 'Применяется при получении.']]
+    ? [['Сразу', 'Применяется при получении.', 'bolt']]
     : charges > 1
-      ? [[`${charges} заряда`, 'Заряды расходуются по одному при срабатывании эффекта. После последнего заряда копия исчезает.']]
+      ? [[`${charges} заряда`, 'Заряды расходуются по одному при срабатывании эффекта. После последнего заряда копия исчезает.', 'shield']]
     : charges
-      ? [['1 заряд', 'Один экземпляр даёт один заряд. Заряд расходуется при срабатывании эффекта.']]
-      : [['На весь забег', 'Действует до конца забега.']];
-  if (effects.unique) statuses.push(['Уникальный', 'Можно взять только один раз за забег. После получения больше не появляется при выборе предметов.']);
-  if (effects.runLimit) statuses.push([`Лимит: ${effects.runLimit}`, `Можно взять не более ${effects.runLimit} раз за забег. После достижения лимита больше не появляется при выборе предметов.`]);
+      ? [['1 заряд', 'Один экземпляр даёт один заряд. Заряд расходуется при срабатывании эффекта.', 'shield']]
+      : [['На весь забег', 'Действует до конца забега.', 'infinity']];
+  if (effects.unique) statuses.push(['Уникальный', 'Можно взять только один раз за забег. После получения больше не появляется при выборе предметов.', 'star']);
+  if (effects.runLimit) statuses.push([`Лимит: ${effects.runLimit}`, `Можно взять не более ${effects.runLimit} раз за забег. После достижения лимита больше не появляется при выборе предметов.`, 'layers']);
   return statuses;
 }
 
@@ -235,23 +235,75 @@ export function renderReward(container, choices, onChoose) {
   return tooltip.dispose;
 }
 
+function catalogStatus(text, explanation, icon) {
+  const badge = label('button', '', 'catalog-status');
+  badge.type = 'button';
+  badge.dataset.icon = icon;
+  badge.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#icon-${icon}"/></svg>`;
+  badge.append(text);
+
+  const tip = label('span', explanation, 'catalog-tip');
+  tip.popover = 'auto';
+  tip.tabIndex = -1;
+  tip.setAttribute('role', 'tooltip');
+  badge.popoverTargetElement = tip;
+  badge.setAttribute('aria-label', `${text}. ${explanation}`);
+
+  function position() {
+    if (!tip.matches(':popover-open')) return;
+    const rect = badge.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const left = viewport.offsetLeft + 8;
+    const top = viewport.offsetTop + 12;
+    const right = left + viewport.width - 16;
+    const bottom = top + viewport.height - 24;
+    if (!rect.width || rect.top >= bottom || rect.bottom <= top) return tip.hidePopover();
+    tip.style.maxWidth = `min(22em, ${right - left}px)`;
+    tip.style.maxHeight = `${bottom - top}px`;
+    const box = tip.getBoundingClientRect();
+    tip.style.overflow = box.height >= bottom - top ? 'auto' : 'visible';
+    const center = rect.left + rect.width / 2;
+    const x = Math.max(left, Math.min(center - box.width / 2, right - box.width));
+    const above = rect.top - top >= box.height + 10 || rect.top - top > bottom - rect.bottom;
+    const y = above ? rect.top - box.height - 10 : rect.bottom + 10;
+    tip.style.left = `${x}px`;
+    tip.style.top = `${Math.max(top, Math.min(y, bottom - box.height))}px`;
+    tip.style.setProperty('--pointer', `${center - x}px`);
+    tip.classList.toggle('below', !above);
+  }
+
+  // The native popover handles keyboard activation, light dismissal and Escape.
+  tip.addEventListener('beforetoggle', event => {
+    if (event.newState !== 'open') return;
+    requestAnimationFrame(position);
+    const controller = new AbortController();
+    const options = { signal: controller.signal };
+    window.visualViewport.addEventListener('resize', position, options);
+    window.visualViewport.addEventListener('scroll', position, options);
+    document.addEventListener('scroll', event => {
+      if (event.target !== tip) tip.hidePopover();
+    }, { capture: true, ...options });
+    document.addEventListener('focusin', event => {
+      if (event.target !== badge && event.target !== tip) tip.hidePopover();
+    }, options);
+    tip.addEventListener('beforetoggle', () => controller.abort(), { once: true });
+  });
+  return [badge, tip];
+}
+
 export function createItemCatalogPage(items) {
   const list = label('ul', '', 'item-catalog-list');
   list.setAttribute('role', 'list');
   list.append(...items.map(item => {
     const card = label('li', '', 'item-catalog-card');
+    card.dataset.theme = getItemTheme(item);
     const heading = label('div', '', 'item-catalog-heading');
     heading.append(itemIcon(item), label('h2', item.name));
-    const details = label('details', '', 'item-catalog-details');
-    const summary = label('summary', '');
-    details.append(summary);
-    for (const [status, explanation] of itemStatuses(item)) {
-      summary.append(label('strong', status));
-      details.append(label('p', explanation));
-    }
+    const details = label('div', '', 'item-catalog-details');
+    for (const status of itemStatuses(item)) details.append(...catalogStatus(...status));
     const effect = label('p', '', 'item-catalog-effect');
     effect.append(effectLine(item.description));
-    card.append(heading, effect, details);
+    card.append(label('span', '', 'ticket-surface'), heading, effect, details);
     return card;
   }));
   return list;

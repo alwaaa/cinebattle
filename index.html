@@ -11,6 +11,7 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400..900;1,900&amp;display=swap" />
         <link rel="stylesheet" href="styles.css" />
         <link rel="stylesheet" href="src/reward.css" />
+        <link rel="stylesheet" href="src/item-catalog.css" />
         <link rel="stylesheet" href="src/boss.css" />
         <link rel="stylesheet" href="src/events.css" />
         <link rel="stylesheet" href="src/leaderboard.css" />
@@ -88,6 +89,9 @@
             <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
             <symbol id="icon-star" viewBox="0 0 24 24"><path d="m12 2 3.2 6.5 7.2 1-5.2 5.1 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1Z"/></symbol>
             <symbol id="icon-bolt" viewBox="0 0 24 24"><path d="M14 2 3.5 14h7L9 22l11.5-13h-8Z"/></symbol>
+            <symbol id="icon-infinity" viewBox="0 0 24 24"><path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c4 0 8-10 12-10a5 5 0 0 1 0 10c-2 0-3-1-6-5Z" stroke-width="2.6"/></symbol>
+            <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 2q4 3 9 3v6q0 7-9 11-9-4-9-11V5q5 0 9-3Z" fill="currentColor" fill-opacity=".26"/><path d="M12 5v14q6-3 6-8V8q-3 0-6-3Z" fill="currentColor" stroke="none"/></symbol>
+            <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
             <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M21 5v6h-6M21 11a9 9 0 1 0-2 7"/></symbol>
             <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
         </svg>
@@ -150,7 +154,9 @@
                     <h1 id="item-catalog-title" tabindex="-1">Предметы</h1>
                     <button class="quiet" id="items-home" type="button">На главную</button>
                 </div>
-                <div class="item-catalog-pages" id="item-catalog-pages" tabindex="0" role="region" aria-labelledby="item-catalog-title"></div>
+                <div class="item-catalog-pages" id="item-catalog-pages" tabindex="0" role="region" aria-labelledby="item-catalog-title">
+                    <div id="item-catalog-grid"></div>
+                </div>
                 <nav class="item-catalog-pagination" id="item-catalog-pagination" aria-label="Страницы каталога предметов" hidden>
                     <button class="quiet" id="items-previous" type="button" aria-controls="item-catalog-pages" disabled>Назад</button>
                     <span id="items-page" role="status"></span>

@@ -540,7 +540,7 @@ const itemPages = Array.from({ length: Math.ceil(ITEMS.length / itemsPerPage) },
   const firstItem = index * itemsPerPage;
   return createItemCatalogPage(ITEMS.slice(firstItem, firstItem + itemsPerPage));
 });
-itemCatalogPages.append(...itemPages);
+$('item-catalog-grid').append(...itemPages);
 $('item-catalog-pagination').hidden = itemPages.length <= 1;
 let itemPage = 1;
 function showItemPage(page) {

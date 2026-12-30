@@ -5,7 +5,7 @@ import { createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs 
 import { planRound } from './src/boss-config.js';
 import { createBossBattle } from './src/boss-battle.js';
 import { showBossIntro, renderBossHud, showVictory, closeBossScreen } from './src/boss-screen.js';
-import { acquireItem, itemModifiers } from './src/inventory.js';
+import { acquireItem, scoreModifiers } from './src/inventory.js';
 import { ITEMS } from './src/items.js';
 import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
 import { EVENT_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
@@ -133,9 +133,9 @@ function hud() {
   const betweenRounds = phase === 'feedback' || phase === 'event' || (phase === 'reward' && completedRounds > 0);
   const roundNumber = completedRounds + (betweenRounds ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
-  const modifiers = itemModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
+  const modifiers = scoreModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
   displayMetric('multiplier', '×' + fmt(modifiers.permanentScore));
-  renderInventory($('inventory'), state.inventory, modifiers);
+  renderInventory($('inventory'), state.inventory);
 }
 function paintDots() {
   if (!results) return;

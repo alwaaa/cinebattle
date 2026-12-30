@@ -309,13 +309,37 @@ export function createItemCatalogPage(items) {
   return list;
 }
 
-let inventoryTooltip;
+function inventoryProgress({ id, effects }, inventory) {
+  const progress = inventory.progress?.[id];
+  const answers = progress?.answers ?? 0;
+  if (effects.correctInterval) {
+    const nextEarnsBonus = answers + 1 === effects.correctInterval;
+    return `Верных ответов: ${answers}/${effects.correctInterval}` +
+      (nextEarnsBonus ? ' · следующий верный ответ принесёт тройные очки' : '');
+  }
+  if (effects.streakInterval) {
+    const bonusHundredths = progress?.bonusHundredths ?? 0;
+    const bonus = '+' + number.format(bonusHundredths / 100);
+    if (bonusHundredths >= effects.streakLimitHundredths) return `К множителю: ${bonus} (макс.)`;
+    return `К множителю: ${bonus} · верных подряд: ${answers}/${effects.streakInterval}`;
+  }
+  if (effects.streakScoreHundredths) {
+    return 'Бонус серии: +' + number.format(inventory.streakBonusHundredths / 100);
+  }
+  if (effects.streakHeal) return `Верных подряд: ${inventory.healingStreak}/3`;
+  if (progress?.pendingHeal) return 'Лечение готово к следующему верному ответу';
+  return '';
+}
 
-export function renderInventory(section, inventory, mods) {
+let inventoryTooltip;
+let currentInventory;
+
+export function renderInventory(section, inventory) {
   inventoryTooltip ??= createItemTooltip('inventory-tooltip', section);
   inventoryTooltip.hide();
+  currentInventory = inventory;
   const entries = inventoryEntries(inventory);
-  section.hidden = entries.length === 0 && !inventory.baseScorePenaltyHundredths;
+  section.hidden = entries.length === 0;
   const items = section.querySelector('.inventory-items');
   const contents = entries.map(({ item, count }) => `${item.id}:${count}`).join(',');
   if (items.dataset.contents !== contents) {
@@ -327,18 +351,20 @@ export function renderInventory(section, inventory, mods) {
       const countLabel = hasCharges ? `Осталось зарядов — ${count}` : `Экземпляров — ${count}`;
       button.type = 'button';
       button.setAttribute('aria-label', `${item.name}. ${countLabel}`);
-      button.append(itemIcon(item));
-      if (count > 1 || hasCharges) {
-        const badge = label('span', '×' + count, 'inventory-count');
-        badge.setAttribute('aria-hidden', 'true');
-        button.append(badge);
-      }
+      const badge = label('span', '×' + count, 'inventory-count');
+      badge.setAttribute('aria-hidden', 'true');
+      button.append(itemIcon(item), badge);
 
       const description = label('div', '', 'inventory-description');
       description.dataset.theme = button.dataset.theme;
-      description.append(label('strong', item.name), effectLine(item.description, '', item.id));
-      if (count > 1 || hasCharges) description.append(label('small', countLabel));
-      const show = () => inventoryTooltip.show(button, description);
+      const progress = label('small', '');
+      description.append(label('strong', item.name), effectLine(item.description, '', item.id), progress);
+      const show = () => {
+        const text = inventoryProgress(item, currentInventory);
+        progress.textContent = text;
+        progress.hidden = !text;
+        inventoryTooltip.show(button, description);
+      };
       // Replacing or scrolling the grid can fire pointerenter under a stationary cursor.
       let hovered = false;
       button.addEventListener('pointermove', event => {
@@ -357,24 +383,4 @@ export function renderInventory(section, inventory, mods) {
     }));
   }
 
-  const bonuses = [];
-  if (mods.streakScore > 0) bonuses.push('Серия +' + number.format(mods.streakScore));
-  if (mods.lowHealthScore > 1) bonuses.push('Адреналин ×' + number.format(mods.lowHealthScore));
-  if (mods.otherScore > 1) bonuses.push('Бонус к очкам ×' + number.format(mods.otherScore));
-  if (mods.scoreFactor < 1) bonuses.push('Штраф к очкам ×' + number.format(mods.scoreFactor));
-  if (inventory.baseScorePenaltyHundredths) {
-    bonuses.push('Базовый множитель ×' + number.format(1 - inventory.baseScorePenaltyHundredths / 100));
-  }
-  for (const { item } of entries) {
-    const { answers = 0, bonusHundredths = 0 } = inventory.progress?.[item.id] ?? {};
-    const { correctInterval, streakInterval, streakLimitHundredths } = item.effects;
-    if (correctInterval) bonuses.push(`${item.name} ${answers}/${correctInterval}`);
-    if (streakInterval) {
-      const bonus = '+' + number.format(bonusHundredths / 100);
-      bonuses.push(bonusHundredths >= streakLimitHundredths
-        ? `${item.name} ${bonus} (макс.)`
-        : `${item.name} ${bonus} · ${answers}/${streakInterval}`);
-    }
-  }
-  section.querySelector('.inventory-bonuses').textContent = bonuses.join(' · ');
 }

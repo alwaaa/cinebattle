@@ -12,7 +12,7 @@ function label(tag, text, className) {
 
 const illustratedItems = new Set([
   'golden_ticket', 'vip_ticket', 'popcorn', 'directors_cut', 'second_take', 'devils_deal', 'race_against_time', 'low_budget',
-  'oscar',
+  'oscar', 'perfect_take',
 ]);
 
 export function itemIcon(item) {

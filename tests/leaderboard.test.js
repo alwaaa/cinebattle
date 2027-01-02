@@ -176,7 +176,7 @@ test('JSON-рейтинг разделяет режимы до топ-100 и с�
     ...legacy, id: i.toString(16).padStart(32, '0'), mode: 'endless', completedRounds: 20,
     score: score - i - 1, health: 0
   }))]));
-  const server = createAppServer({ dataFile });
+  const server = createAppServer({ legacyApi: true, dataFile });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
@@ -212,7 +212,7 @@ test('JSON-рейтинг разделяет режимы до топ-100 и с�
 
 test('API сохраняет результаты, не дублирует повтор и отдаёт статические файлы', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cinebattle-'));
-  const server = createAppServer({ dataFile: join(dir, 'results.json') });
+  const server = createAppServer({ legacyApi: true, dataFile: join(dir, 'results.json') });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = 'http://127.0.0.1:' + server.address().port;
   const post = data => fetch(base + '/api/results', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });

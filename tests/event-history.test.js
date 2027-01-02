@@ -114,7 +114,7 @@ test('event replays fit the request budget and keep acquisitions beyond the roun
 
 test('API saves a replay-derived gift list in the leaderboard and rejects tampered results', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'cinebattle-events-'));
-  const server = createAppServer({ dataFile: join(dir, 'results.json') });
+  const server = createAppServer({ legacyApi: true, dataFile: join(dir, 'results.json') });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });

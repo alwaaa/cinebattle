@@ -32,13 +32,14 @@ export function getLocalLeaderboard(mode = CLASSIC_MODE.id) {
   catch { return []; }
 }
 
-export function createPendingResults(storage = browserStorage) {
+export function createPendingResults(storage = browserStorage, receiptsOnly = false) {
+  const prefix = receiptsOnly ? 'cinebattle:receipts:v1:' : pendingPrefix;
   const volatile = new Map();
 
   function write(id, entry) {
     try {
-      if (entry) storage().setItem(pendingPrefix + id, JSON.stringify(entry));
-      else storage().removeItem(pendingPrefix + id);
+      if (entry) storage().setItem(prefix + id, JSON.stringify(entry));
+      else storage().removeItem(prefix + id);
       volatile.delete(id);
       return true;
     } catch {
@@ -57,10 +58,10 @@ export function createPendingResults(storage = browserStorage) {
         const store = storage();
         for (let i = 0; i < store.length; i++) {
           const itemKey = store.key(i);
-          if (!itemKey?.startsWith(pendingPrefix)) continue;
+          if (!itemKey?.startsWith(prefix)) continue;
           try {
             const entry = JSON.parse(store.getItem(itemKey));
-            if (validResult(entry?.result) && itemKey === pendingPrefix + entry.result.id &&
+            if ((receiptsOnly ? validId(entry?.result?.id) : validResult(entry?.result)) && itemKey === prefix + entry.result.id &&
                 (entry.rejected === undefined || entry.rejected === true)) {
               entries.set(entry.result.id, { ...entry, durable: true });
             }

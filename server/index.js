@@ -15,6 +15,9 @@ import { CLASSIC_MODE } from '../src/classic-mode.js';
 import { ENDLESS_MODE } from '../src/endless-mode.js';
 import { isGameMode } from '../src/game-modes.js';
 import { RESULT_BODY_LIMIT } from '../src/run-history.js';
+import { createSessions } from './sessions.js';
+import { GameError } from './game.js';
+import { socketLoader } from './frame-delivery.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -31,12 +34,12 @@ function leaderboardEntry({ nickname, score, health, completedRounds, items }, m
   return entry;
 }
 
-async function readJson(req) {
+async function readJson(req, limit = RESULT_BODY_LIMIT) {
   const chunks = [];
   let length = 0;
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > RESULT_BODY_LIMIT) throw new Error('Слишком большой запрос.');
+    if (length > limit) throw new Error('Слишком большой запрос.');
     chunks.push(chunk);
   }
   const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -47,12 +50,17 @@ async function readJson(req) {
 }
 
 export function createAppServer({
-  dataFile = resolve(root, 'data/results.json'), databaseUrl, catalog, rateLimit,
+  dataFile = resolve(root, 'data/results.json'), databaseUrl, catalog, rateLimit, legacyApi = false, gameOptions,
   pool = databaseUrl ? createPostgresPool(databaseUrl) : null
 } = {}) {
   const store = pool ? createPostgresStore(databaseUrl, pool) : createResultStore(dataFile);
   const getCatalog = catalog ?? (pool ? () => listCatalog(pool) : null);
   const limiter = createRateLimiter(rateLimit);
+  const sessions = createSessions(getCatalog, store, {
+    journalPath: process.env.CINEBATTLE_SESSION_DB,
+    loadImage: process.env.CINEBATTLE_FRAME_SOCKET ? socketLoader(process.env.CINEBATTLE_FRAME_SOCKET) : undefined,
+    ...gameOptions
+  });
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -77,11 +85,39 @@ export function createAppServer({
           return res.end();
         }
       }
+      if (path.startsWith('/api/game/') && req.method === 'POST') {
+        const handler = new Map([
+          ['/api/game/start', sessions.start], ['/api/game/act', sessions.act], ['/api/game/retry', sessions.retry],
+          ['/api/game/frame', sessions.frame]
+        ]).get(path);
+        if (!handler) return json(res, 404, { code: 'NOT_FOUND' });
+        if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')) {
+          return json(res, 415, { code: 'JSON_REQUIRED' });
+        }
+        let input;
+        try { input = await readJson(req, 4096); }
+        catch { return json(res, 400, { code: 'INVALID_JSON' }); }
+        if (!input || typeof input !== 'object' || Array.isArray(input)) return json(res, 400, { code: 'INVALID_ACTION' });
+        try {
+          const output = await handler(input);
+          if (handler === sessions.frame) {
+            res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': output.length,
+              'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            return res.end(output);
+          }
+          return json(res, 200, output);
+        }
+        catch (error) {
+          if (error instanceof GameError) return json(res, error.status, { code: error.message });
+          throw error;
+        }
+      }
       if (path === '/api/movies' && req.method === 'GET') {
         try {
           const movies = await getCatalog?.();
           if (!movies || movies.length < RULES.rounds) return json(res, 503, { error: 'Catalog unavailable or insufficient films' });
-          return json(res, 200, movies);
+          if (legacyApi) return json(res, 200, movies);
+          return json(res, 200, { movies: movies.length, frames: movies.reduce((sum, m) => sum + m.frames.length, 0) });
         } catch (error) {
           logDatabaseError('Catalog query failed:', error);
           return json(res, 503, { error: 'Catalog unavailable' });
@@ -111,6 +147,7 @@ export function createAppServer({
           : publicEntries);
       }
       if (path === '/api/results' && req.method === 'POST') {
+        if (!legacyApi) return json(res, 410, { code: 'SESSION_REQUIRED' });
         let result;
         try { result = validateResult(await readJson(req)); }
         catch { return json(res, 400, { code: 'INVALID_RESULT', error: 'Некорректный результат.' }); }
@@ -126,7 +163,7 @@ export function createAppServer({
       const relative = path === '/' ? 'index.html' : path.slice(1);
       const allowed = /^(index\.html|styles\.css|game\.js|rules\.js|movies\.js|src\/[\w-]+\.(js|css)|images\/[\w/-]+\.(jpg|png|webp))$/.test(relative);
       const file = resolve(root, relative);
-      if (!allowed || !file.startsWith(resolve(root) + sep) || !types[extname(file)]) return json(res, 404, { error: 'Не найдено.' });
+      if (!allowed || (!legacyApi && relative === 'movies.js') || !file.startsWith(resolve(root) + sep) || !types[extname(file)]) return json(res, 404, { error: 'Не найдено.' });
       let content;
       try { content = await readFile(file); }
       catch { return json(res, 404, { error: 'Не найдено.' }); }
@@ -139,6 +176,7 @@ export function createAppServer({
     }
   });
   server.once('close', () => {
+    sessions.close();
     limiter.close();
     if (pool) void store.close().catch(error => logDatabaseError('PostgreSQL pool shutdown failed:', error));
   });

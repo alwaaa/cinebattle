@@ -161,7 +161,7 @@ test('the replay budget keeps request size bounded while legacy result payloads 
 
 test('the results endpoint accepts and validates an endless replay larger than a legacy payload', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'cinebattle-replay-'));
-  const server = createAppServer({ dataFile: join(dir, 'results.json') });
+  const server = createAppServer({ legacyApi: true, dataFile: join(dir, 'results.json') });
   t.after(async () => {
     await new Promise(resolve => server.close(resolve));
     await rm(dir, { recursive: true, force: true });

@@ -17,7 +17,7 @@ test('database failures are sanitized and later requests can recover', async t =
   };
   pool.end = t.mock.fn(async () => {});
   const logger = t.mock.method(console, 'error', () => {});
-  const server = createAppServer({ pool });
+  const server = createAppServer({ legacyApi: true, pool });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => {
@@ -87,7 +87,7 @@ test('pg preserves bigint scores and JSONB item history on insert and both leade
     }
     return { rows: [] };
   };
-  const server = createAppServer({ pool });
+  const server = createAppServer({ legacyApi: true, pool });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));

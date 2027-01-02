@@ -1,6 +1,10 @@
 import { isIP } from 'node:net';
 
 export const API_LIMITS = Object.freeze({
+  'POST /api/game/start': { max: 15, windowMs: 60000 },
+  'POST /api/game/frame': { max: 90, windowMs: 60000 },
+  'POST /api/game/act': { max: 360, windowMs: 60000 },
+  'POST /api/game/retry': { max: 30, windowMs: 60000 },
   'POST /api/results': { max: 30, windowMs: 60000 },
   'GET /api/movies': { max: 30, windowMs: 60000 },
   'GET /api/leaderboard': { max: 90, windowMs: 60000 }

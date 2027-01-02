@@ -1,15 +1,12 @@
-import { createClassicRoundSource, createEndlessRoundSource, fetchMovies } from './src/movie-catalog.js';
+import { loadFrame } from './src/movie-catalog.js';
+import { gameRequest, requestMove, retryResult, revealFrame } from './src/session-api.js';
+import { createPendingResults } from './src/local-results.js';
 import { CLASSIC_MODE } from './src/classic-mode.js';
 import { ENDLESS_MODE } from './src/endless-mode.js';
-import { RULES, createRun, isRunFinished, resolveRound, rewardChoices, roundDurationMs, roundOutcome } from './rules.js';
-import { planRound } from './src/boss-config.js';
-import { createBossBattle } from './src/boss-battle.js';
+import { RULES } from './rules.js';
 import { showBossIntro, renderBossHud, showVictory, closeBossScreen } from './src/boss-screen.js';
-import { acquireItem, scoreModifiers } from './src/inventory.js';
 import { ITEMS } from './src/items.js';
 import { createItemCatalogPage, renderInventory, renderReward } from './src/item-ui.js';
-import { EVENT_HISTORY_VERSION, createRunHistory } from './src/run-history.js';
-import { createEventManager } from './src/event-manager.js';
 import { renderEventStatus, showEvent, closeEvent } from './src/event-ui.js';
 import { createPlayerDialog } from './src/player-dialog.js';
 import { createModeSelection } from './src/mode-selection.js';
@@ -59,13 +56,15 @@ $('partial-percent').textContent = partialPercent;
 const timeLabel = $('time');
 const timeFill = $('time-fill');
 const timeTrack = $('time-track');
-const preparationTimeoutMs = 30000;
-let mode, state, roundSource, currentRound, completedRounds, results;
-let runHistory, selectedItemId;
-let pendingBoss, fight;
-let events;
+let mode, state, currentRound, completedRounds, results, fight, multiplier;
+let gameToken, version;
+let displayAck, objectUrl;
+function releaseImage() {
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = null;
+}
 let startedAt, durationMs, raf, transition, session = 0;
-let phase = 'idle', reward, lastRewardRound, loadingController;
+let phase = 'idle', loadingController;
 let player, finishedResultId;
 let healthAnimation;
 function screen(name) {
@@ -76,18 +75,18 @@ function screen(name) {
 function cancel() {
   session++;
   loadingController?.abort();
+  displayAck = null;
+  releaseImage();
+  if (gameToken) void gameRequest('act', { token: gameToken, action: 'cancel' }).catch(() => {});
+  gameToken = null;
   phase = 'idle';
   cancelAnimationFrame(raf);
   clearTimeout(transition);
   healthAnimation?.cancel();
   healthAnimation = null;
-  reward = null;
-  pendingBoss = fight = null;
-  events = null;
+  fight = null;
   closeEvent();
   closeBossScreen();
-  lastRewardRound = undefined;
-  roundSource = null;
   currentRound = null;
   $('reward').hidden = true;
   $('reward-choices').replaceChildren();
@@ -136,8 +135,7 @@ function hud() {
   const betweenRounds = phase === 'feedback' || phase === 'event' || (phase === 'reward' && completedRounds > 0);
   const roundNumber = completedRounds + (betweenRounds ? 0 : 1);
   $('round-no').textContent = String(roundNumber).padStart(2, '0');
-  const modifiers = scoreModifiers(state.inventory, state.health, Infinity, { state, roundNumber: completedRounds + 1, mode });
-  displayMetric('multiplier', '×' + fmt(modifiers.permanentScore));
+  displayMetric('multiplier', '×' + fmt(multiplier));
   renderInventory($('inventory'), state.inventory);
 }
 function paintDots() {
@@ -167,30 +165,69 @@ function tick(now) {
   if (elapsed >= durationMs) settle('timeout', elapsed);
   else raf = requestAnimationFrame(tick);
 }
-async function start(selectedMode, createRoundSource) {
+const byId = new Map(ITEMS.map(item => [item.id, item]));
+const asItems = ids => ids.map(id => byId.get(id));
+
+function waitForRetry(signal, message = 'Связь с сервером прервалась.') {
+  const panel = $('frame-wait');
+  const retry = $('retry-frame');
+  const wasHidden = panel.hidden;
+  panel.hidden = false;
+  $('frame-status').textContent = message;
+  retry.hidden = false;
+  retry.focus();
+  return new Promise((resolve, reject) => {
+    function cleanup() {
+      signal.removeEventListener('abort', abort);
+      retry.onclick = null;
+      retry.hidden = true;
+      panel.hidden = wasHidden;
+    }
+    function abort() { cleanup(); reject(signal.reason); }
+    signal.addEventListener('abort', abort, { once: true });
+    retry.onclick = () => { cleanup(); resolve(); };
+  });
+}
+
+function sync(view) {
+  state = view.state;
+  completedRounds = view.completed;
+  multiplier = view.multiplier;
+  fight = view.fight;
+  version = view.version;
+}
+
+async function move(action, fields = {}) {
+  const { signal } = loadingController;
+  try {
+    const view = await requestMove({ token: gameToken, version, action, ...fields }, signal, waitForRetry);
+    if (signal.aborted) return;
+    sync(view);
+    if (view.receipt) saveStatus(view.receipt);
+    return view;
+  } catch {
+    if (signal.aborted) return;
+    goHome();
+    $('load-status').dataset.state = 'error';
+    $('load-status').textContent = 'Сессия недоступна. Начни новую игру.';
+  }
+}
+
+async function start(selectedMode) {
   enableAudio();
   cancel();
   phase = 'loading';
-  const token = session;
   loadingController = new AbortController();
   const { signal } = loadingController;
   setStartControls(true);
   try {
     $('load-status').dataset.state = 'loading';
     $('load-status').textContent = 'Загружаем кадры…';
-    const movies = await fetchMovies({ signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) });
-    const sourceSignal = selectedMode === CLASSIC_MODE
-      ? AbortSignal.any([signal, AbortSignal.timeout(preparationTimeoutMs)])
-      : signal;
-    const source = await createRoundSource(movies, sourceSignal);
-    if (token !== session) return;
+    const view = await gameRequest('start', { ...player, mode: selectedMode.id }, signal);
+    if (signal.aborted) return;
+    gameToken = view.token;
     mode = selectedMode;
-    roundSource = source;
-    state = createRun();
-    completedRounds = 0;
-    events = createEventManager();
-    runHistory = createRunHistory(EVENT_HISTORY_VERSION, events.seed);
-    selectedItemId = undefined;
+    sync(view);
     results = mode === CLASSIC_MODE ? [] : null;
     $('round-total').textContent = results ? ' / ' + mode.rounds : '';
     $('dots').hidden = !results;
@@ -198,140 +235,179 @@ async function start(selectedMode, createRoundSource) {
     screen('game');
     delete $('load-status').dataset.state;
     $('load-status').textContent = '';
-    advanceRound();
-  } catch (error) {
-    if (token !== session) return;
-    cancel();
-    screen('start');
+    display(view);
+  } catch {
+    if (signal.aborted) return;
+    goHome();
     $('load-status').dataset.state = 'error';
     $('load-status').textContent = 'Каталог или кадры недоступны. Проверь подключение к серверу и попробуй ещё раз.';
   } finally {
-    if (token === session) setStartControls(false);
+    if (!signal.aborted) setStartControls(false);
   }
 }
-function advanceRound() {
-  const plan = planRound(state, mode, completedRounds + 1);
-  if (plan.reward) openReward();
-  else afterReward(plan.boss);
+
+async function advance(action = 'next', fields) {
+  phase = 'sending';
+  const view = await move(action, fields);
+  if (view) display(view);
 }
-function afterReward(boss) {
-  const pending = events.open(state, { roundNumber: completedRounds + 1, mode });
-  if (!pending) return beginPlannedRound(boss);
-  phase = 'event';
+
+function display(view) {
+  phase = view.phase;
+  if (phase === 'frame') return nextQuestion(view.frame, view.sealed);
+  if (phase === 'reward') return openReward(view.offer);
+  if (phase === 'event') return openEvent(view);
+  if (phase === 'boss-intro') {
+    renderEventStatus(state, state.events.rehearsal ?? {});
+    showBossIntro(view.boss, completedRounds + 1, state.events.rehearsal);
+    return;
+  }
+  if (fight) finishBattle();
+}
+
+function openEvent(view) {
   const token = session;
   $('round-view').hidden = true;
   setAnswerEnabled(false);
   hud();
-  showEvent(pending, result => {
-    if (token !== session || phase !== 'event') return;
-    state = result.state;
-    runHistory.recordEvent(result);
-    hud();
-  }, () => {
+  showEvent({
+    ...view.event, state, normalMs: view.normalMs,
+    offer: key => asItems(view.event.offers[key ?? 'pick'] ?? []),
+    async choose(index, ...ids) {
+      const updated = await move('event', { index, ids });
+      if (!updated || token !== session) return;
+      return { ...updated.eventResult, state, normalMs: updated.normalMs, items: asItems(updated.eventResult.items) };
+    }
+  }, hud, () => {
     if (token !== session || phase !== 'event') return;
     closeEvent();
-    beginPlannedRound(boss);
+    advance();
   });
 }
-function beginPlannedRound(boss) {
-  if (!boss) return nextQuestion();
-  phase = 'boss-intro';
-  pendingBoss = boss;
-  renderEventStatus(state, state.events.rehearsal ?? {});
-  showBossIntro(boss, completedRounds + 1, state.events.rehearsal);
-}
+
 $('boss-start').addEventListener('click', () => {
   if (phase !== 'boss-intro') return;
-  fight = createBossBattle(pendingBoss, completedRounds + 1, state);
-  pendingBoss = null;
   currentRound = null;
   window.scrollTo(0, 0);
-  if (fight.battle.status !== 'ready') finishBattle();
-  else nextQuestion();
+  advance('boss');
 });
-function openReward() {
-  if (lastRewardRound === completedRounds) return;
-  lastRewardRound = completedRounds;
-  phase = 'reward';
-  const context = { roundNumber: completedRounds + 1, mode };
-  const offer = rewardChoices(state, context);
-  reward = offer;
+
+function openReward(offer) {
   setAnswerEnabled(false);
   $('round-view').hidden = true;
   $('reward').hidden = false;
   hud();
   const choices = $('reward-choices');
-  renderReward(choices, offer, item => {
-    if (phase !== 'reward' || reward !== offer) return;
-    reward = null;
+  renderReward(choices, asItems(offer), async item => {
+    if (phase !== 'reward') return;
+    phase = 'sending';
     for (const button of choices.querySelectorAll('button')) button.disabled = true;
     const previousHealth = state.health;
-    const updated = acquireItem(state, item, context);
-    if (updated !== state) selectedItemId = item.id;
-    state = updated;
+    const view = await move('reward', { item: item.id });
+    if (!view) return;
     $('reward').hidden = true;
     choices.replaceChildren();
-    afterReward();
+    display(view);
     showHealthLoss(previousHealth, state.health);
   });
   $('reward-title').focus({ preventScroll: true });
 }
-async function nextQuestion() {
+
+async function nextQuestion(url, sealed) {
   const token = session;
+  const { signal } = loadingController;
   phase = 'waiting-frame';
-  let round;
+  $('round-view').hidden = true;
+  $('frame-wait').hidden = false;
+  $('retry-frame').hidden = true;
+  displayAck = null;
+  releaseImage();
+  hud();
+  let image, unlocked;
   try {
-    round = roundSource.nextRound();
-    if (round?.then) {
-      $('round-view').hidden = true;
-      $('frame-wait').hidden = false;
+    while (!image) {
       $('frame-status').textContent = 'Загружаем кадр…';
-      $('retry-frame').hidden = true;
-      hud();
-      round = await round;
+      try {
+        if (sealed) {
+          const packet = await gameRequest('frame', { token: gameToken, version }, signal);
+          signal.throwIfAborted();
+          unlocked ??= await move('ready');
+          if (!unlocked) return;
+          url = await revealFrame(packet, unlocked.frameKey);
+          if (signal.aborted) { URL.revokeObjectURL(url); return; }
+          objectUrl = url;
+        }
+        image = await loadFrame(url, AbortSignal.any([signal, AbortSignal.timeout(4500)]));
+      } catch (error) {
+        signal.throwIfAborted();
+        if (sealed) {
+          releaseImage();
+          if (error.status === 410 || error.status === 409) {
+            goHome();
+            $('load-status').textContent = 'Сессия недоступна. Начни новую игру.';
+            return;
+          }
+          await waitForRetry(signal, 'Не удалось загрузить кадр.');
+          continue;
+        }
+        const view = await move('unavailable');
+        if (!view) return;
+        if (view.exhausted || !navigator.onLine) await waitForRetry(signal, 'Не удалось загрузить кадр.');
+        url = view.frame;
+      }
     }
-  } catch {
-    if (token !== session) return;
-    phase = 'frame-error';
-    $('frame-status').textContent = 'Не удалось загрузить кадр.';
-    $('retry-frame').hidden = false;
-    $('retry-frame').focus();
-    return;
-  }
+  } catch { return; }
   if (token !== session) return;
-  currentRound = round;
+  currentRound = { image };
   $('frame-wait').hidden = true;
   phase = 'presenting';
-  durationMs = fight?.config.questionMs ?? roundDurationMs(state.inventory, { state, roundNumber: completedRounds + 1, mode });
+  if (sealed) {
+    durationMs = unlocked.durationMs;
+    timeTrack.setAttribute('aria-valuemax', durationMs / 1000);
+    paintTime(durationMs);
+  }
   hud();
   paintDots();
   $('round-view').hidden = false;
-  timeTrack.setAttribute('aria-valuemax', durationMs / 1000);
-  timeTrack.setAttribute('aria-valuenow', durationMs / 1000);
-  paintTime(durationMs);
   $('round-result').className = 'round-result';
   $('feedback').replaceChildren();
   $('answer').value = '';
-  // Present the already loaded image before starting the timer.
   const previous = $('frame');
-  currentRound.image.id = previous.id;
-  currentRound.image.alt = previous.alt;
-  previous.replaceWith(currentRound.image);
-  const stage = currentRound.image.closest('.round-stage');
-  stage.style.setProperty('--frame-light', `url(${JSON.stringify(currentRound.image.src)})`);
+  image.id = previous.id;
+  image.alt = previous.alt;
+  previous.replaceWith(image);
+  const stage = image.closest('.round-stage');
+  stage.style.setProperty('--frame-light', `url(${JSON.stringify(image.src)})`);
   const marks = stage.querySelector('.focus-marks');
   marks.replaceWith(marks.cloneNode(false));
   raf = requestAnimationFrame(() => {
-    raf = requestAnimationFrame(() => {
+    raf = requestAnimationFrame(async () => {
       if (token !== session || phase !== 'presenting') return;
-      if (fight && !fight.beginQuestion()) return;
-      setAnswerEnabled(true);
-      $('answer').focus({preventScroll:true});
-      startedAt = performance.now();
-      phase = 'active';
-      raf = requestAnimationFrame(tick);
+      if (sealed) {
+        // Start input and the acknowledgement together, without waiting for a round trip.
+        displayAck = move('shown');
+        startTimer(durationMs);
+        const ack = await displayAck;
+        if (!ack || session !== token || phase !== 'active') return;
+        startedAt -= Math.max(0, durationMs - ack.remainingMs);
+        return;
+      }
+      const view = await move('ready');
+      if (!view) return;
+      durationMs = view.durationMs;
+      timeTrack.setAttribute('aria-valuemax', durationMs / 1000);
+      startTimer(view.remainingMs);
     });
   });
+}
+
+function startTimer(remaining) {
+  startedAt = performance.now() - (durationMs - remaining);
+  phase = 'active';
+  paintTime(remaining);
+  setAnswerEnabled(remaining > 0);
+  if (remaining > 0) $('answer').focus({ preventScroll: true });
+  raf = requestAnimationFrame(tick);
 }
 function afterFeedback(callback, delay = 1250) {
   const token = session;
@@ -341,13 +417,7 @@ function afterFeedback(callback, delay = 1250) {
 }
 function finishBattle(outcome, loss) {
   phase = 'feedback';
-  runHistory.recordBoss(fight);
-  completedRounds++;
-  if (fight.reward) state = fight.reward.state;
-  state = { ...state, correct: state.correct + fight.battle.correct, partial: state.partial + fight.battle.partial };
   if (fight.battle.status === 'lost') {
-    // The leaderboard uses zero terminal HP for all endless defeats.
-    queueFinishedResult(0);
     if (!currentRound) return end(fight.config.name);
     hud();
     showFeedback('bad', outcome, [healthFeedback(-loss)], true);
@@ -358,43 +428,41 @@ function finishBattle(outcome, loss) {
   fight = null;
   afterFeedback(() => {
     closeBossScreen();
-    advanceRound();
+    advance();
   }, 2500);
 }
-function settleBoss(outcome, elapsed) {
-  const { correct, loss, blocked } = fight.answer(outcome, elapsed);
+function settleBoss({ outcome, correct, loss, blocked }) {
   const partial = outcome === 'partial';
   if (outcome !== 'skip') playFeedback(outcome);
   if (fight.battle.status !== 'ready') return finishBattle(outcome, loss);
   hud();
   const detail = blocked ? 'Репетиция защитила от ошибки' : (correct || partial ? 'Босс' : 'Ты') + ' −' + fmt(loss) + ' HP';
   showFeedback(partial ? 'partial' : correct ? 'good' : 'bad', outcome, [detail]);
-  afterFeedback(nextQuestion);
+  afterFeedback(advance);
 }
-function settle(classification, elapsed) {
+async function settle(action, elapsed) {
   if (phase !== 'active') return;
-  phase = 'feedback';
+  phase = 'sending';
   cancelAnimationFrame(raf);
   setAnswerEnabled(false);
-  const answer = roundOutcome(classification, elapsed, durationMs);
-  const skipped = answer === 'skip', partial = answer === 'partial';
   paintTime(Math.max(0, durationMs - elapsed));
-  if (fight) return settleBoss(answer, elapsed);
   const previousHealth = state.health;
   const contract = state.events.contract;
-  const result = resolveRound(state, answer, elapsed, durationMs, {
-    roundNumber: completedRounds + 1, mode
-  });
-  const { valid, earned, damageFeedback, ...nextState } = result;
-  state = nextState;
-  runHistory.record(state.inventory.previousRound.outcome, elapsed, selectedItemId);
-  selectedItemId = undefined;
+  const token = session;
+  if (displayAck && (!(await displayAck) || token !== session)) return;
+  const view = await move(action, action === 'answer' ? { text: $('answer').value } : {});
+  if (!view) return;
+  if (view.phase === 'active') return startTimer(view.remainingMs);
+  phase = 'feedback';
+  const { outcome: answer, title, year, valid, earned, damageFeedback } = view.feedback;
+  currentRound = { title, year };
+  const skipped = answer === 'skip', partial = answer === 'partial';
+  if (answer === 'timeout') paintTime(0);
+  if (fight) return settleBoss(view.feedback);
   const outcome = skipped ? 'skipped' : partial ? 'partial' : valid ? 'good' : 'bad';
-  if (results) results[completedRounds] = outcome;
-  completedRounds++;
-  const finished = isRunFinished(state.health, completedRounds, mode);
+  if (results) results[completedRounds - 1] = outcome;
+  const finished = view.phase === 'finished';
   const showGameOver = state.health === 0 || (finished && !valid && !partial);
-  if (finished) queueFinishedResult();
   if (!skipped) playFeedback(answer);
   hud();
   paintDots();
@@ -424,7 +492,7 @@ function settle(classification, elapsed) {
   }
   if (damageFeedback?.streakGuardId) details.push('Дублёр сохранил серии');
   showFeedback(tone, answer, details, showGameOver);
-  if (!showGameOver) afterFeedback(finished ? end : advanceRound);
+  if (!showGameOver) afterFeedback(finished ? end : advance);
 }
 function healthFeedback(change) {
   const health = document.createElement('strong');
@@ -459,16 +527,18 @@ function showFeedback(tone, answer, details, showGameOver = false) {
   feedback.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 const resultQueue = createResultQueue({
+  pending: createPendingResults(undefined, true),
+  send: retryResult,
   onStatus({ id, status, durable, place }) {
     if (id !== finishedResultId) return;
     const messages = {
       sending: 'Сохраняем результат…',
       saved: 'Результат сохранён в рейтинге.',
       local: 'Результат сохранён в этом браузере.',
-      rejected: 'Сервер отклонил результат как некорректный.',
+      rejected: 'Не удалось подтвердить сохранение. Проверь рейтинг.',
       queued: durable
-        ? 'Результат сохранён в браузере и ждёт отправки.'
-        : 'Хранилище браузера недоступно. Результат ждёт отправки, пока страница открыта.'
+        ? 'Сервер повторит сохранение. Запрос подтверждения в очереди.'
+        : 'Хранилище браузера недоступно. Ожидаем подтверждения от сервера.'
     };
     $('save-status').textContent = messages[status];
     $('retry-save').hidden = status !== 'queued';
@@ -480,14 +550,15 @@ const resultQueue = createResultQueue({
     rank.hidden = !inTopTen;
   }
 });
-function queueFinishedResult(health = state.health) {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  finishedResultId = id;
-  resultQueue.add({
-    ...player, score: state.score, health, id, mode: mode.id, completedRounds,
-    ...runHistory.result()
-  });
+function saveStatus(receipt) {
+  finishedResultId = receipt.id;
+  gameToken = null;
+  $('retry-save').hidden = true;
+  const rank = $('end-rank');
+  rank.hidden = !receipt.place;
+  rank.textContent = receipt.place ? receipt.place + '-е место в рейтинге' : '';
+  if (receipt.saved) $('save-status').textContent = 'Результат сохранён в рейтинге.';
+  else resultQueue.add({ id: receipt.id });
 }
 function end(defeatedBy) {
   cancel();
@@ -515,7 +586,7 @@ $('answer-form').addEventListener('submit', event => {
   event.preventDefault();
   if (phase !== 'active' || !$('answer').value.trim()) return;
   const elapsed = performance.now() - startedAt;
-  settle(currentRound.classifyAnswer($('answer').value), elapsed);
+  settle('answer', elapsed);
 });
 $('skip').addEventListener('click', () => {
   if (phase === 'active') settle('skip', performance.now() - startedAt);
@@ -537,8 +608,7 @@ async function play(replayMode) {
       if (selected) {
         player = selected;
         const endless = selectedMode === ENDLESS_MODE.id;
-        await start(endless ? ENDLESS_MODE : CLASSIC_MODE,
-          endless ? createEndlessRoundSource : createClassicRoundSource);
+        await start(endless ? ENDLESS_MODE : CLASSIC_MODE);
         return;
       }
     } while (!replayMode);
@@ -589,9 +659,6 @@ $('play').addEventListener('click', () => play());
 $('again').addEventListener('click', () => play(mode.id));
 $('show-results').addEventListener('click', () => {
   if (phase === 'feedback' && !$('show-results').hidden) end(fight?.config.name);
-});
-$('retry-frame').addEventListener('click', () => {
-  if (phase === 'frame-error') void nextQuestion();
 });
 $('retry-save').addEventListener('click', () => { void resultQueue.resume(); });
 window.addEventListener('online', () => { void resultQueue.resume(); });

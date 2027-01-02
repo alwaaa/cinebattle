@@ -1,4 +1,3 @@
-import { roundDurationMs } from '../rules.js';
 import { renderReward, itemIcon } from './item-ui.js';
 import { inventorySize, removableItems } from './event-items.js';
 import { eventIcon } from './event-icons.js';
@@ -47,19 +46,19 @@ export function closeEvent() {
   $('event-status').hidden = true;
 }
 
-function stats(state, context) {
-  const seconds = roundDurationMs(state.inventory, { ...context, state }) / 1000;
+function stats(state, normalMs) {
+  const seconds = normalMs / 1000;
   $('event-stats').textContent = 'Предметов • ' + inventorySize(state.inventory) + '   /   Обычный раунд • ' + fmt(seconds) + ' с';
 }
 
 export function showEvent(pending, onResolve, onContinue) {
-  const { event, choices, state, context } = pending;
+  const { event, choices, state } = pending;
   const content = $('event-content');
   $('event-icon').innerHTML = eventIcon(event.id);
   $('event-name').textContent = event.name;
   $('event-story').textContent = event.story;
   $('random-event').hidden = false;
-  stats(state, context);
+  stats(state, pending.normalMs);
 
   function page(...nodes) {
     disposeItems?.();
@@ -69,12 +68,15 @@ export function showEvent(pending, onResolve, onContinue) {
     window.scrollTo(0, 0);
   }
 
-  function commit(index, ...ids) {
-    const result = pending.choose(index, ...ids);
+  async function commit(index, ...ids) {
+    if (content.inert) return;
+    content.inert = true;
+    const result = await pending.choose(index, ...ids);
     if (!result) return;
+    content.inert = false;
     onResolve(result);
     if (result.choice.skip) return onContinue();
-    stats(result.state, context);
+    stats(result.state, result.normalMs);
     const notice = node('div', 'event-result');
     notice.setAttribute('role', 'status');
     const { choice, state: next, items, removedId } = result;
@@ -167,5 +169,6 @@ export function showEvent(pending, onResolve, onContinue) {
     page(cards);
     if (!choices.some(choice => choice.skip)) content.append(button('Пропустить событие', 'quiet', () => commit(-1)));
   }
+  content.inert = false;
   main();
 }

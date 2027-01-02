@@ -15,7 +15,7 @@ test('direct connections ignore forwarding headers and malformed addresses fall 
 test('API limits are independent, ignore preflight and use the trusted forwarding hop', async t => {
   let time = 0;
   const limits = Object.fromEntries(Object.keys(API_LIMITS).map(route => [route, { max: 1, windowMs: 1000 }]));
-  const server = createAppServer({
+  const server = createAppServer({ legacyApi: true,
     catalog: async () => [],
     rateLimit: { limits, now: () => time, trustRenderProxy: true }
   });

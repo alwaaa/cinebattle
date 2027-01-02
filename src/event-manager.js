@@ -9,20 +9,29 @@ export const EVENT_INTERVAL = 7;
 // Mulberry32. A single seed lets the API replay the bag, offers and slot
 // without accepting client-specified rewards or depending on UI navigation.
 function randomSource(seed) {
-  return () => {
+  const draw = () => {
     seed = (seed + 0x6d2b79f5) | 0;
     let x = Math.imul(seed ^ seed >>> 15, 1 | seed);
     x ^= x + Math.imul(x ^ x >>> 7, 61 | x);
     return ((x ^ x >>> 14) >>> 0) / 4294967296;
   };
+  draw.cursor = () => seed;
+  return draw;
 }
 
-export function createEventManager(seed = crypto.getRandomValues(new Uint32Array(1))[0]) {
-  const random = randomSource(seed);
-  let bag = shuffled(EVENTS, random);
-  let last, lastRound = 0;
+export function createEventManager(seed = crypto.getRandomValues(new Uint32Array(1))[0], saved) {
+  const random = randomSource(saved?.cursor ?? seed);
+  const find = id => EVENTS.find(event => event.id === id);
+  let bag = saved ? saved.bag.map(find) : shuffled(EVENTS, random);
+  let last = find(saved?.last), lastRound = saved?.lastRound ?? 0, offerSeed = saved?.offerSeed;
   return {
     seed,
+    snapshot() {
+      return { seed, cursor: random.cursor(), bag: bag.map(event => event.id), last: last?.id, lastRound, offerSeed };
+    },
+    resume(state, context) {
+      return prepareEvent(last, state, context, offerSeed);
+    },
     open(state, context) {
       const completed = context.roundNumber - 1;
       if (completed <= lastRound || completed % EVENT_INTERVAL || !state.health || completed >= context.mode.rounds) return null;
@@ -35,7 +44,8 @@ export function createEventManager(seed = crypto.getRandomValues(new Uint32Array
         }
       }
       last = bag.shift();
-      return prepareEvent(last, state, context, Math.floor(random() * 4294967296));
+      offerSeed = Math.floor(random() * 4294967296);
+      return prepareEvent(last, state, context, offerSeed);
     }
   };
 }

@@ -302,7 +302,7 @@ test('catalog format, active film filtering and frontend endpoint', async () => 
   assert.equal(catalog[0].id, undefined);
   assert.equal(catalog[0].kinopoiskId, 1);
   let outage = false;
-  const server = createAppServer({ catalog: async () => { if (outage) throw Error('db offline'); return catalog; } });
+  const server = createAppServer({ legacyApi: true, catalog: async () => { if (outage) throw Error('db offline'); return catalog; } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const root = 'http://127.0.0.1:' + server.address().port;
   try {

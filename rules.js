@@ -21,8 +21,8 @@ export function isRunFinished(health, completedRounds, mode = CLASSIC_MODE) {
   return health === 0 || completedRounds >= mode.rounds;
 }
 
-export function rewardChoices(state, context = {}) {
-  return shuffled(eligibleItems(state.health, state.maxHealth, { ...context, state })).slice(0, RULES.rewardChoices);
+export function rewardChoices(state, context = {}, random = Math.random) {
+  return shuffled(eligibleItems(state.health, state.maxHealth, { ...context, state }), random).slice(0, RULES.rewardChoices);
 }
 
 export function maxRunHealth({ rounds, rewardEvery } = CLASSIC_MODE) {
